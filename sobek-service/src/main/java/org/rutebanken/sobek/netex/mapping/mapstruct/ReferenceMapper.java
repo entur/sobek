@@ -2,6 +2,7 @@ package org.rutebanken.sobek.netex.mapping.mapstruct;
 
 import org.entur.netex2.model.VersionOfObjectRefStructure;
 import org.rutebanken.sobek.model.DataManagedObjectStructure;
+import org.rutebanken.sobek.netex.id.CodespaceType;
 import org.rutebanken.sobek.netex.mapping.context.MappingContext;
 import org.rutebanken.sobek.repository.reference.ReferenceResolver;
 
@@ -37,13 +38,27 @@ public class ReferenceMapper {
             ReferenceResolver resolver = context.getReferenceResolver();
             return resolver.resolve(
                     refStructure.getRef(),
-                    refStructure.getVersion(),
+                    versionToResolve(refStructure, targetClass, context),
                     targetClass
             );
         } catch (IllegalArgumentException e) {
             // The supplied ref is malformed or non-existent, so we return null
             return null;
         }
+    }
+
+    /**
+     * The version of an incoming reference means something only for an id Sobek issued (its own codespace). In any
+     * other codespace it is the sender's numbering, which Sobek discards when it saves the object under a version of
+     * its own, so the latest version is resolved. Otherwise a file that refers to version 0 of an object that Sobek
+     * holds as version 2 could not be imported.
+     */
+    private static String versionToResolve(VersionOfObjectRefStructure refStructure, Class<?> targetClass, MappingContext context) {
+        if (context.getValidPrefixList() == null
+                || context.getValidPrefixList().getCodespaceTypeOf(refStructure.getRef(), targetClass) == CodespaceType.SOBEK) {
+            return refStructure.getVersion();
+        }
+        return null;
     }
 
     /**

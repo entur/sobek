@@ -51,7 +51,7 @@ public abstract class Equipment_VersionStructure
     private TypeOfEquipmentRefStructure typeOfEquipmentRef;
 
     @AttributeOverrides({
-            @AttributeOverride(name = "value", column = @Column(name = "description_value")),
+            @AttributeOverride(name = "value", column = @Column(name = "description_value", columnDefinition = "TEXT")),
             @AttributeOverride(name = "lang", column = @Column(name = "description_lang"))
     })
     @Embedded

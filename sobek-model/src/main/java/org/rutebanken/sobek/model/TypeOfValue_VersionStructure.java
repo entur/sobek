@@ -35,7 +35,7 @@ public abstract class TypeOfValue_VersionStructure
     @Transient
     protected EmbeddableMultilingualString shortName;
     @AttributeOverrides({
-            @AttributeOverride(name = "value", column = @Column(name = "description_value", length = 4000)),
+            @AttributeOverride(name = "value", column = @Column(name = "description_value", columnDefinition = "TEXT")),
             @AttributeOverride(name = "lang", column = @Column(name = "description_lang", length = 5))
     })
     @Embedded

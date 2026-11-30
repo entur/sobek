@@ -29,7 +29,7 @@ public class TrainComponent extends VersionedChildStructure {
     private EmbeddableMultilingualString label;
 
     @AttributeOverrides({
-            @AttributeOverride(name = "value", column = @Column(name = "description_value")),
+            @AttributeOverride(name = "value", column = @Column(name = "description_value", columnDefinition = "TEXT")),
             @AttributeOverride(name = "lang", column = @Column(name = "description_lang", length = 5))
     })
     @Embedded

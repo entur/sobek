@@ -57,7 +57,7 @@ public class Fleet extends DataManagedObjectStructure implements OwnedEntity {
     private EmbeddableMultilingualString shortName;
 
     @AttributeOverrides({
-            @AttributeOverride(name = "value", column = @Column(name = "description_value")),
+            @AttributeOverride(name = "value", column = @Column(name = "description_value", columnDefinition = "TEXT")),
             @AttributeOverride(name = "lang", column = @Column(name = "description_lang", length = 5))
     })
     @Embedded

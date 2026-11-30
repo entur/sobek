@@ -26,7 +26,7 @@ public class TransportType_VersionStructure extends DataManagedObjectStructure i
     @Embedded
     private EmbeddableMultilingualString shortName;
     @AttributeOverrides({
-            @AttributeOverride(name = "value", column = @Column(name = "description_value")),
+            @AttributeOverride(name = "value", column = @Column(name = "description_value", columnDefinition = "TEXT")),
             @AttributeOverride(name = "lang", column = @Column(name = "description_lang", length = 5))
     })
     @Embedded

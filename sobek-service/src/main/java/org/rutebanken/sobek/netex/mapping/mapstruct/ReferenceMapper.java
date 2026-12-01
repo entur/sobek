@@ -5,12 +5,16 @@ import org.rutebanken.sobek.model.DataManagedObjectStructure;
 import org.rutebanken.sobek.netex.id.CodespaceType;
 import org.rutebanken.sobek.netex.mapping.context.MappingContext;
 import org.rutebanken.sobek.repository.reference.ReferenceResolver;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 /**
  * Generic helper for resolving NeTEx reference structures to Sobek entities.
  * This class provides utility methods for resolving references that inherit from VersionOfObjectRefStructure.
  */
 public class ReferenceMapper {
+
+    private static final Logger logger = LoggerFactory.getLogger(ReferenceMapper.class);
 
     /**
      * Resolves a VersionOfObjectRefStructure to its corresponding entity using ReferenceResolver.
@@ -58,7 +62,49 @@ public class ReferenceMapper {
                 || context.getValidPrefixList().getCodespaceTypeOf(refStructure.getRef(), targetClass) == CodespaceType.SOBEK) {
             return refStructure.getVersion();
         }
+        if (refStructure.getVersion() != null && !"any".equals(refStructure.getVersion())) {
+            logger.debug("Ignoring version {} of the reference {}: the id is not in Sobek's own codespace, so the latest version is used",
+                    refStructure.getVersion(), refStructure.getRef());
+        }
         return null;
+    }
+
+    /**
+     * The latest version of the object a reference names, whatever version the reference asks for. For an error message
+     * that tells "the object exists, but not in that version" from "there is no such object".
+     *
+     * @return the latest version, or null if there is no such object (or no resolver)
+     */
+    public static <T extends DataManagedObjectStructure> Long latestVersionOf(
+            VersionOfObjectRefStructure refStructure,
+            Class<T> targetClass,
+            MappingContext context
+    ) {
+        if (refStructure == null || refStructure.getRef() == null || context.getReferenceResolver() == null) {
+            return null;
+        }
+        try {
+            T latest = context.getReferenceResolver().resolve(refStructure.getRef(), null, targetClass);
+            return latest == null ? null : latest.getVersion();
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    /**
+     * The end of an error message for a reference that was not resolved: ", which does not exist." or, when the object
+     * exists but not in the version of the reference, that version and the latest one.
+     */
+    public static <T extends DataManagedObjectStructure> String notFoundDetail(
+            VersionOfObjectRefStructure refStructure,
+            Class<T> targetClass,
+            MappingContext context
+    ) {
+        Long latest = latestVersionOf(refStructure, targetClass, context);
+        if (latest == null) {
+            return ", which does not exist.";
+        }
+        return " in version " + refStructure.getVersion() + ", which does not exist. The latest version is " + latest + ".";
     }
 
     /**

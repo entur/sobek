@@ -143,6 +143,11 @@ public final class TrainStructureMapping {
             throw new NetexMappingException(ref.getRef() + ", referred to by " + ownerId + ", is not a " + typeName.toLowerCase() + ".");
         }
         if (resolved == null) {
+            Long latest = ReferenceMapper.latestVersionOf(ref, type, context);
+            if (latest != null) {
+                throw new NetexMappingException(typeName + " " + ref.getRef() + " in version " + ref.getVersion() + ", referred to by "
+                        + ownerId + ", was not found. The latest version is " + latest + ".");
+            }
             throw new NetexMappingException(typeName + " " + ref.getRef() + ", referred to by " + ownerId + ", was not found. "
                     + "Import it first, or in the same file.");
         }

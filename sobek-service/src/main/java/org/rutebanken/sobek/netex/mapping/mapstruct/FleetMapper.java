@@ -104,7 +104,8 @@ public interface FleetMapper {
                 }
                 Vehicle vehicle = ReferenceMapper.resolveReference(ref, Vehicle.class, context);
                 if (vehicle == null) {
-                    throw new NetexMappingException("Fleet " + source.getId() + " has the member " + ref.getRef() + ", which does not exist.");
+                    throw new NetexMappingException("Fleet " + source.getId() + " has the member " + ref.getRef()
+                            + ReferenceMapper.notFoundDetail(ref, Vehicle.class, context));
                 }
                 if (!target.getMembers().contains(vehicle)) {
                     target.getMembers().add(vehicle);
@@ -117,7 +118,8 @@ public interface FleetMapper {
                 TransportTypeRefStructure ref = transportTypeRef.getValue();
                 VehicleType vehicleType = ReferenceMapper.resolveReference(ref, VehicleType.class, context);
                 if (vehicleType == null) {
-                    throw new NetexMappingException("Fleet " + source.getId() + " has the transport type " + ref.getRef() + ", which does not exist.");
+                    throw new NetexMappingException("Fleet " + source.getId() + " has the transport type " + ref.getRef()
+                            + ReferenceMapper.notFoundDetail(ref, VehicleType.class, context));
                 }
                 if (!target.getTransportTypes().contains(vehicleType)) {
                     target.getTransportTypes().add(vehicleType);

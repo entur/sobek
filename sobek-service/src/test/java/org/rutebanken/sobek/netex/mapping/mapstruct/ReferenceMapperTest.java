@@ -64,6 +64,33 @@ class ReferenceMapperTest {
         verify(resolver).resolve("CVT:TrainElement:1", "3", TrainElement.class);
     }
 
+    @Test
+    void latestVersionIsLookedUpWithoutTheVersionOfTheReference() {
+        element.setVersion(2);
+
+        Long latest = ReferenceMapper.latestVersionOf(ref("NSR:TrainElement:1", "9"), TrainElement.class, context);
+
+        assertThat(latest).isEqualTo(2L);
+        verify(resolver).resolve("NSR:TrainElement:1", null, TrainElement.class);
+    }
+
+    @Test
+    void noLatestVersionWhenTheObjectDoesNotExist() {
+        when(resolver.resolve(any(), any(), eq(TrainElement.class))).thenReturn(null);
+
+        assertThat(ReferenceMapper.latestVersionOf(ref("NSR:TrainElement:1", "9"), TrainElement.class, context)).isNull();
+        assertThat(ReferenceMapper.notFoundDetail(ref("NSR:TrainElement:1", "9"), TrainElement.class, context))
+                .isEqualTo(", which does not exist.");
+    }
+
+    @Test
+    void notFoundDetailNamesTheLatestVersionWhenTheObjectExistsInAnother() {
+        element.setVersion(2);
+
+        assertThat(ReferenceMapper.notFoundDetail(ref("NSR:TrainElement:1", "9"), TrainElement.class, context))
+                .isEqualTo(" in version 9, which does not exist. The latest version is 2.");
+    }
+
     private static TrainElementTypeRefStructure ref(String ref, String version) {
         TrainElementTypeRefStructure structure = new TrainElementTypeRefStructure();
         structure.setRef(ref);

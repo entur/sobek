@@ -22,6 +22,8 @@ import org.entur.netex2.model.VehicleType_VersionStructure;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.rutebanken.sobek.repository.VehicleTypeRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -167,6 +169,49 @@ class TrainImportExportIT {
                 assertThat(vehicleTypeRepository.findFirstByNetexIdOrderByVersionDesc("AKT:Train:run" + run + "a")).isNull());
     }
 
+    @ParameterizedTest(name = "ids in {0}")
+    @ValueSource(strings = {"AKT", "EXT"})
+    @DisplayName("A train that refers to its elements by the version of the file is imported when the elements are saved under another version")
+    void versionOfReferenceIsIgnoredOutsideSobekCodespace(String codespace) throws Exception {
+        // AKT is a registered codespace, whose ids Sobek keeps. EXT is not registered, so Sobek gives the objects ids of its
+        // own and keeps the ones of the file. In both the version of the file is not the version Sobek saves under.
+        String run = String.valueOf(System.nanoTime());
+        // The schema requires a ref with a version to match an element with that version in the same file: both are version 0
+        String xml = trainElementsAndRefsInVersion("0",
+                fixture("/fixtures/train-import.xml").replace("@RUN@", run).replace("AKT:", codespace + ":"));
+
+        // When: the file is imported twice, so that the second time the elements already exist and are saved as version 2
+        String first = importXml(xml, 200);
+        String second = importXml(xml, 200);
+
+        // Then: the trains refer to elements that are now in version 2, and are imported
+        assertThat(trainElements(first)).extracting(TrainElementType_VersionStructure::getVersion).containsOnly("1");
+        assertThat(trainElements(second)).hasSize(3).extracting(TrainElementType_VersionStructure::getVersion).containsOnly("2");
+        assertThat(transportTypes(second)).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("A version that does not exist, in a reference to an id from Sobek's own codespace, is rejected, and the error names the latest version")
+    void wrongVersionOfSobekIdIsBadRequestWithLatestVersion() throws Exception {
+        String run = String.valueOf(System.nanoTime());
+        // The elements get ids of Sobek's own codespace, as the ids of the file are not registered
+        String first = importXml(fixture("/fixtures/train-import.xml").replace("@RUN@", run).replace("AKT:", "EXT:"), 200);
+        String sobekId = trainElements(first).getFirst().getId();
+        assertThat(sobekId).doesNotStartWith("EXT:");
+
+        // When: a file has that element again, and trains that refer to it in version 99. The element is saved as version 2, so
+        // that the version 99 of the file (which the schema requires to match the element of the file) is not a version of Sobek
+        String otherRun = String.valueOf(System.nanoTime());
+        String xml = fixture("/fixtures/train-import.xml").replace("@RUN@", otherRun)
+                .replace("<TrainElement id=\"AKT:TrainElement:run" + otherRun + "single\" version=\"1\"",
+                        "<TrainElement id=\"" + sobekId + "\" version=\"99\"")
+                .replaceAll("<TrainElementRef ref=\"[^\"]*\"/>", "<TrainElementRef ref=\"" + sobekId + "\" version=\"99\"/>");
+        String body = importXml(xml, 400);
+
+        // Then: the error says that the element exists in another version, and which is the latest
+        assertThat(body).contains(sobekId).contains("in version 99").contains("The latest version is 2");
+    }
+
     @Test
     @DisplayName("Train element types other than TrainElement are rejected")
     void trailingElementTypeIsBadRequest() throws Exception {
@@ -277,6 +322,23 @@ class TrainImportExportIT {
                 .map(JAXBElement::getValue)
                 .map(VehicleType_VersionStructure.class::cast)
                 .toList();
+    }
+
+    private static String trainElementsAndRefsInVersion(String version, String xml) {
+        return xml
+                .replaceAll("(<TrainElement id=\"[^\"]*\" version=)\"1\"", "$1\"" + version + "\"")
+                .replaceAll("(<TrainElementRef ref=\"[^\"]*\")/>", "$1 version=\"" + version + "\"/>");
+    }
+
+    private String importXml(String xml, int expectedStatus) {
+        return given()
+                .contentType(ContentType.XML)
+                .body(xml)
+                .when()
+                .post("/services/vehicles/netex?vehicleTypeKind=PHYSICAL")
+                .then()
+                .statusCode(expectedStatus)
+                .extract().body().asString();
     }
 
     private String fixture(String path) throws Exception {

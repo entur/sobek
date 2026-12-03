@@ -141,6 +141,77 @@ class KeyValuesKeptOnMutationsIT {
         assertThat(keyValues("deck_plan", id, 2)).containsEntry(IMPORTED_ID, externalId);
     }
 
+    // --- vehicle type subtypes: copied through the subclass mappings of VersionCopyMapper ---
+
+    @Test
+    @DisplayName("A train element keeps its imported-id when updated and deactivated")
+    void trainElement() {
+        String externalId = "EXT:TrainElement:" + unique();
+        String id = createRailType(externalId, "subtype: TRAIN_ELEMENT trainElementType: CARRIAGE");
+        assertThat(id).startsWith("NMR:TrainElement:");
+        assertThat(keyValues("vehicle_type", id, 1)).containsEntry(IMPORTED_ID, externalId);
+
+        createRailType(id, "subtype: TRAIN_ELEMENT trainElementType: BUFFET_CAR");
+        assertThat(keyValues("vehicle_type", id, 2)).containsEntry(IMPORTED_ID, externalId);
+
+        deactivate("deactivateVehicleType", id, 2);
+        assertThat(keyValues("vehicle_type", id, 3)).containsEntry(IMPORTED_ID, externalId);
+    }
+
+    @Test
+    @DisplayName("A train keeps its imported-id when updated by Sobek's id, updated by the external id, and deactivated")
+    void train() {
+        String element = createRailType(null, "subtype: TRAIN_ELEMENT trainElementType: CARRIAGE");
+        String components = "trainComponents: [ { trainElement: { netexId: \"" + element + "\" } } ]";
+        String externalId = "EXT:Train:" + unique();
+        String id = createRailType(externalId, "subtype: TRAIN numberOfCars: 1 trainSizeType: SHORT " + components);
+        assertThat(id).startsWith("NMR:Train:");
+        assertThat(keyValues("vehicle_type", id, 1)).containsEntry(IMPORTED_ID, externalId);
+
+        createRailType(id, "subtype: TRAIN numberOfCars: 1 trainSizeType: SHORT " + components);
+        assertThat(keyValues("vehicle_type", id, 2)).containsEntry(IMPORTED_ID, externalId);
+
+        assertThat(createRailType(externalId, "subtype: TRAIN numberOfCars: 1 trainSizeType: SHORT " + components)).isEqualTo(id);
+        assertThat(keyValues("vehicle_type", id, 3)).containsEntry(IMPORTED_ID, externalId);
+
+        deactivate("deactivateVehicleType", id, 3);
+        assertThat(keyValues("vehicle_type", id, 4)).containsEntry(IMPORTED_ID, externalId);
+    }
+
+    @Test
+    @DisplayName("A compound train keeps its imported-id when updated by Sobek's id, updated by the external id, and deactivated")
+    void compoundTrain() {
+        String train = createRailType(null, "subtype: TRAIN numberOfCars: 1 trainSizeType: SHORT");
+        String components = "compoundTrainComponents: [ { train: { netexId: \"" + train + "\" } } ]";
+        String externalId = "EXT:CompoundTrain:" + unique();
+        String id = createRailType(externalId, "subtype: COMPOUND_TRAIN " + components);
+        assertThat(id).startsWith("NMR:CompoundTrain:");
+        assertThat(keyValues("vehicle_type", id, 1)).containsEntry(IMPORTED_ID, externalId);
+
+        createRailType(id, "subtype: COMPOUND_TRAIN " + components);
+        assertThat(keyValues("vehicle_type", id, 2)).containsEntry(IMPORTED_ID, externalId);
+
+        assertThat(createRailType(externalId, "subtype: COMPOUND_TRAIN " + components)).isEqualTo(id);
+        assertThat(keyValues("vehicle_type", id, 3)).containsEntry(IMPORTED_ID, externalId);
+
+        deactivate("deactivateVehicleType", id, 3);
+        assertThat(keyValues("vehicle_type", id, 4)).containsEntry(IMPORTED_ID, externalId);
+    }
+
+    @Test
+    @DisplayName("The passenger capacity of a vehicle type keeps its imported-id, in rows of its own for every version of the type")
+    void passengerCapacity() throws Exception {
+        String externalId = "EXT:VehicleType:" + unique();
+        String id = importObject("/fixtures/vehicle-type-import-with-external-capacity-id.xml", externalId, "?vehicleTypeKind=PHYSICAL");
+        String capacityImportedId = "EXT:PassengerCapacity:" + externalId;
+        assertThat(capacitiesWithImportedId(capacityImportedId)).isEqualTo(1);
+
+        deactivate("deactivateVehicleType", id, 1);
+
+        assertThat(keyValues("vehicle_type", id, 2)).containsEntry(IMPORTED_ID, externalId);
+        assertThat(capacitiesWithImportedId(capacityImportedId)).as("one capacity row with the imported-id per version").isEqualTo(2);
+    }
+
     // --- fleet ---
 
     @Test
@@ -197,6 +268,21 @@ class KeyValuesKeptOnMutationsIT {
                 + "name: { value: \"" + name + "\" lang: \"en\" } transportMode: BUS vehicleTypeKind: PHYSICAL dataOwnerRef: \"AKT\" }) }")
                 .body("errors", nullValue())
                 .extract().path("data.createOrUpdateVehicleType");
+    }
+
+    /** A physical vehicle type of one of the train subtypes, with the subtype and the fields that go with it. */
+    private String createRailType(String netexId, String subtypeFields) {
+        return graphql("mutation { createOrUpdateVehicleType(input: { " + idField(netexId)
+                + "name: { value: \"Rail type\" lang: \"en\" } transportMode: RAIL vehicleTypeKind: PHYSICAL " + subtypeFields + " dataOwnerRef: \"AKT\" }) }")
+                .body("errors", nullValue())
+                .extract().path("data.createOrUpdateVehicleType");
+    }
+
+    private long capacitiesWithImportedId(String importedId) {
+        return jdbcTemplate.queryForObject("SELECT COUNT(*) FROM passenger_capacity pc"
+                + " JOIN passenger_capacity_key_values j ON j.passenger_capacity_id = pc.id"
+                + " JOIN key_value kv ON kv.id = j.key_values_id"
+                + " WHERE kv.key = 'imported-id' AND kv.value = ?", Long.class, importedId);
     }
 
     private String createVehicle(String netexId, String vehicleType, String name) {

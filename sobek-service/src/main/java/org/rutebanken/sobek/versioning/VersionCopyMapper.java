@@ -144,5 +144,6 @@ public interface VersionCopyMapper {
     DeckPlan copy(DeckPlan source);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
     PassengerCapacity copy(PassengerCapacity source);
 }

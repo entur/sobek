@@ -6,6 +6,7 @@ import org.mapstruct.Mapping;
 import org.mapstruct.MappingTarget;
 import org.mapstruct.Named;
 import org.mapstruct.SubclassMapping;
+import org.rutebanken.sobek.model.DataManagedObjectStructure;
 import org.rutebanken.sobek.model.ValidBetween;
 import org.rutebanken.sobek.model.vehicle.CompoundTrain;
 import org.rutebanken.sobek.model.vehicle.DeckPlan;
@@ -30,6 +31,7 @@ public interface VersionCopyMapper {
     /** The transport type is not copied: the copy keeps referring to the same (possibly Train or CompoundTrain) row. */
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "transportType", ignore = true)
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
     Vehicle copy(Vehicle source);
 
     /**
@@ -40,20 +42,24 @@ public interface VersionCopyMapper {
     @SubclassMapping(source = CompoundTrain.class, target = CompoundTrain.class)
     @SubclassMapping(source = TrainElement.class, target = TrainElement.class)
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
     VehicleType copy(VehicleType source);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "vehicles", ignore = true)
     @Mapping(target = "components", qualifiedByName = "copyTrainComponents")
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
     Train copy(Train source);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "vehicles", ignore = true)
     @Mapping(target = "components", qualifiedByName = "copyTrainInCompoundTrains")
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
     CompoundTrain copy(CompoundTrain source);
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "vehicles", ignore = true)
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
     TrainElement copy(TrainElement source);
 
     /** A copied component places the same train element as the original: only the owner is versioned. */
@@ -104,12 +110,20 @@ public interface VersionCopyMapper {
 
     /**
      * What a version must not share with the previous one. The key values are rows of their own, one per version of the
-     * fleet (the join table has a unique key value). The validity is changed in place when the previous version is
-     * terminated, so a shared one would terminate the new version too.
+     * object (the join table has a unique key value), so every object that has them gets copies, not the same rows.
      */
     @AfterMapping
-    default void copyPartsOfTheVersion(Fleet source, @MappingTarget Fleet target) {
+    default void copyKeyValues(DataManagedObjectStructure source, @MappingTarget DataManagedObjectStructure target) {
+        target.clearKeyValues();
         source.getKeyValues().forEach(keyValue -> target.addKeyValue(keyValue.getKey(), keyValue.getValue()));
+    }
+
+    /**
+     * The validity is changed in place when the previous version is terminated, so a shared one would terminate the new
+     * version too.
+     */
+    @AfterMapping
+    default void copyValidity(Fleet source, @MappingTarget Fleet target) {
         if (source.getValidBetween() != null) {
             target.setValidBetween(new ValidBetween(source.getValidBetween().getFromDate(), source.getValidBetween().getToDate()));
         }
@@ -126,8 +140,10 @@ public interface VersionCopyMapper {
     }
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
     DeckPlan copy(DeckPlan source);
 
     @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
     PassengerCapacity copy(PassengerCapacity source);
 }

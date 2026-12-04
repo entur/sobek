@@ -19,6 +19,7 @@ import org.mapstruct.Named;
 import org.rutebanken.sobek.model.CustomKeyValueTypes;
 import org.rutebanken.sobek.model.vehicle.Vehicle;
 import org.rutebanken.sobek.model.vehicle.VehicleType;
+import org.rutebanken.sobek.model.vehicle.VehicleTypeKindEnumeration;
 import org.rutebanken.sobek.netex.mapping.NetexMappingException;
 import org.rutebanken.sobek.netex.mapping.config.SobekMapperConfig;
 import org.rutebanken.sobek.netex.mapping.context.MappingContext;
@@ -52,6 +53,7 @@ public interface FleetMapper {
     @Mapping(target = "transportTypes", ignore = true) // Resolved in @AfterMapping
     @Mapping(target = "transportOrganisationRef", ignore = true) // Set in @AfterMapping
     @Mapping(target = "contractNumber", ignore = true) // Moved from the key values by mapToSobek
+    @Mapping(target = "fleetKind", ignore = true) // Moved from the key values by mapToSobek
     org.rutebanken.sobek.model.vehicle.Fleet mapFleetToSobek(
             Fleet source,
             @Context MappingContext context
@@ -73,8 +75,23 @@ public interface FleetMapper {
                     .findFirst()
                     .ifPresent(keyValue -> fleet.setContractNumber(keyValue.getValue()));
             fleet.removeKeyValue(CustomKeyValueTypes.CONTRACT_NUMBER_KEY);
+
+            // Not given: left null, for the saver to inherit from the previous version, or to default if it is the first
+            fleet.getKeyValues().stream()
+                    .filter(keyValue -> CustomKeyValueTypes.FLEET_KIND_KEY.equals(keyValue.getKey()))
+                    .findFirst()
+                    .ifPresent(keyValue -> fleet.setFleetKind(fleetKindFromKeyValue(keyValue.getValue())));
+            fleet.removeKeyValue(CustomKeyValueTypes.FLEET_KIND_KEY);
         }
         return fleet;
+    }
+
+    private static VehicleTypeKindEnumeration fleetKindFromKeyValue(String value) {
+        try {
+            return VehicleTypeKindEnumeration.valueOf(value.trim().toUpperCase());
+        } catch (RuntimeException e) {
+            throw new NetexMappingException("The key value " + CustomKeyValueTypes.FLEET_KIND_KEY + " of a fleet must be PHYSICAL or CONTRACTUAL, but is " + value);
+        }
     }
 
     @DataManagedObjectStructureMapper.ToNetexMappings
@@ -158,6 +175,17 @@ public interface FleetMapper {
                 target.withKeyList(new KeyListStructure().withKeyValue(contractNumber));
             } else {
                 target.getKeyList().withKeyValue(contractNumber);
+            }
+        }
+
+        if (source.getFleetKind() != null) {
+            KeyValueStructure fleetKind = new KeyValueStructure()
+                    .withKey(CustomKeyValueTypes.FLEET_KIND_KEY)
+                    .withValue(source.getFleetKind().name());
+            if (target.getKeyList() == null) {
+                target.withKeyList(new KeyListStructure().withKeyValue(fleetKind));
+            } else {
+                target.getKeyList().withKeyValue(fleetKind);
             }
         }
 

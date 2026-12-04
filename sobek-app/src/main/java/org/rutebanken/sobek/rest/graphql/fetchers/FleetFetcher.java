@@ -40,7 +40,9 @@ public class FleetFetcher implements DataFetcher<Map<String, Object>> {
 
         authorizationService.verifyCanViewDataOwner(dataOwnerRef);
 
-        var result = fleetRepository.findCurrentFiltered(dataOwnerRef, netexIds, name, PageRequest.of(page, size));
+        var fleetKind = FilterHelper.getFleetKindFromFilter(filter);
+
+        var result = fleetRepository.findCurrentFiltered(dataOwnerRef, netexIds, name, fleetKind, PageRequest.of(page, size));
         return PageResult.from(result, page, size);
     }
 }

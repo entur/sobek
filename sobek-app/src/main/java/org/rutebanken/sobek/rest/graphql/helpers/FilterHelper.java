@@ -62,6 +62,18 @@ public class FilterHelper {
         throw new ValidationException("Missing required filter field '" + FILTER_VEHICLE_TYPE_KIND + "'");
     }
 
+    /** The fleet kind to filter by, or null for fleets of both kinds. */
+    public static VehicleTypeKindEnumeration getFleetKindFromFilter(Map<String, Object> filter) {
+        Object kind = filter == null ? null : filter.get("fleetKind");
+        if (kind instanceof VehicleTypeKindEnumeration k) {
+            return k;
+        }
+        if (kind instanceof String s) {
+            return VehicleTypeKindEnumeration.valueOf(s.toUpperCase());
+        }
+        return null;
+    }
+
     /** The subtype to filter by, or null for all subtypes. */
     public static VehicleTypeSubtype getSubtypeFromFilter(Map<String, Object> filter) {
         Object subtype = filter == null ? null : filter.get(FILTER_SUBTYPE);

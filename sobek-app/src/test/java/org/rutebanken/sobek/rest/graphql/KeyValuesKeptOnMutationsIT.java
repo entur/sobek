@@ -220,7 +220,7 @@ class KeyValuesKeptOnMutationsIT {
         String type = createVehicleType(null, "Type of the fleet");
         String vehicle = createVehicle(null, type, "Vehicle of the fleet");
         String externalId = "EXT:Fleet:" + unique();
-        String id = graphql("mutation { createOrUpdateFleet(input: { netexId: \"" + externalId + "\" name: { value: \"First name\" lang: \"en\" } "
+        String id = graphql("mutation { createOrUpdateFleet(input: { fleetKind: PHYSICAL netexId: \"" + externalId + "\" name: { value: \"First name\" lang: \"en\" } "
                 + "keyValues: [ { key: \"garage\" value: \"North\" } { key: \"depot\" value: \"D1\" } ] dataOwnerRef: \"AKT\" }) }")
                 .body("errors", nullValue())
                 .extract().path("data.createOrUpdateFleet");

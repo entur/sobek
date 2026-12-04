@@ -1,6 +1,7 @@
 package org.rutebanken.sobek.importer;
 
 import org.rutebanken.sobek.model.vehicle.Fleet;
+import org.rutebanken.sobek.model.vehicle.VehicleTypeKindEnumeration;
 import org.rutebanken.sobek.netex.mapping.context.MappingContext;
 import org.rutebanken.sobek.netex.mapping.mapstruct.FleetMapper;
 import org.rutebanken.sobek.versioning.save.FleetVersionedSaverService;
@@ -43,7 +44,7 @@ public class FleetImporter {
 
         for (Fleet incomingFleet : fleets) {
             logger.debug("{}", incomingFleet);
-            result.add(fleetVersionedSaverService.saveNewVersion(incomingFleet));
+            result.add(fleetVersionedSaverService.saveNewVersion(incomingFleet, VehicleTypeKindEnumeration.PHYSICAL));
             fleetsCounter.incrementAndGet();
         }
 

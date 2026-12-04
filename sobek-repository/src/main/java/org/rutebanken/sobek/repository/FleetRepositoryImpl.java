@@ -5,6 +5,7 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.Query;
 import jakarta.persistence.TypedQuery;
 import org.rutebanken.sobek.model.vehicle.Fleet;
+import org.rutebanken.sobek.model.vehicle.VehicleTypeKindEnumeration;
 import org.rutebanken.sobek.repository.utils.QueryHelper;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -33,7 +34,7 @@ public class FleetRepositoryImpl implements FleetRepositoryCustom {
     }
 
     @Override
-    public Page<Fleet> findCurrentFiltered(String dataOwnerRef, List<String> netexIds, String name, Pageable pageable) {
+    public Page<Fleet> findCurrentFiltered(String dataOwnerRef, List<String> netexIds, String name, VehicleTypeKindEnumeration fleetKind, Pageable pageable) {
         Instant now = Instant.now();
 
         StringBuilder filterSuffix = new StringBuilder();
@@ -43,6 +44,9 @@ public class FleetRepositoryImpl implements FleetRepositoryCustom {
         if (name != null && !name.isEmpty()) {
             name = "%" + QueryHelper.escapeForLike(name.toLowerCase()) + "%";
             filterSuffix.append(" AND (f.name is not null and lower(f.name.value) LIKE :name ESCAPE '\\')");
+        }
+        if (fleetKind != null) {
+            filterSuffix.append(" AND f.fleetKind = :fleetKind");
         }
         if (dataOwnerRef != null) {
             // The fleets of the organisation, and the ones that other organisations share with it
@@ -55,19 +59,19 @@ public class FleetRepositoryImpl implements FleetRepositoryCustom {
         if (pageable.isUnpaged()) {
             TypedQuery<Fleet> fetchQuery = entityManager.createQuery(fetchJpql, Fleet.class);
             fetchQuery.setParameter("now", now);
-            setFilterParams(fetchQuery, dataOwnerRef, netexIds, name);
+            setFilterParams(fetchQuery, dataOwnerRef, netexIds, name, fleetKind);
             return new PageImpl<>(withKeyValues(fetchQuery.getResultList()));
         }
 
         String countJpql = "SELECT COUNT(f) FROM Fleet f WHERE " + QueryHelper.objectValidCondition("f", "now") + filterSuffix;
         TypedQuery<Long> countQuery = entityManager.createQuery(countJpql, Long.class);
         countQuery.setParameter("now", now);
-        setFilterParams(countQuery, dataOwnerRef, netexIds, name);
+        setFilterParams(countQuery, dataOwnerRef, netexIds, name, fleetKind);
         long total = countQuery.getSingleResult();
 
         TypedQuery<Fleet> fetchQuery = entityManager.createQuery(fetchJpql, Fleet.class);
         fetchQuery.setParameter("now", now);
-        setFilterParams(fetchQuery, dataOwnerRef, netexIds, name);
+        setFilterParams(fetchQuery, dataOwnerRef, netexIds, name, fleetKind);
         fetchQuery.setFirstResult((int) pageable.getOffset());
         fetchQuery.setMaxResults(pageable.getPageSize());
 
@@ -87,12 +91,15 @@ public class FleetRepositoryImpl implements FleetRepositoryCustom {
         return fleets;
     }
 
-    private void setFilterParams(Query query, String dataOwnerRef, List<String> netexIds, String name) {
+    private void setFilterParams(Query query, String dataOwnerRef, List<String> netexIds, String name, VehicleTypeKindEnumeration fleetKind) {
         if (netexIds != null && !netexIds.isEmpty()) {
             query.setParameter("netexIds", netexIds);
         }
         if (name != null && !name.isEmpty()) {
             query.setParameter("name", name);
+        }
+        if (fleetKind != null) {
+            query.setParameter("fleetKind", fleetKind);
         }
         if (dataOwnerRef != null) {
             query.setParameter("dataOwnerRef", dataOwnerRef);

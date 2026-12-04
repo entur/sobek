@@ -7,6 +7,8 @@ import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
@@ -34,6 +36,8 @@ import java.util.Set;
  * The members are Vehicle rows, and the transport types are the vehicle types the fleet is made of. Both are
  * references to the rows that are current: when a vehicle or a vehicle type gets a new version, the references
  * follow it (see FleetRepository#moveMember and #moveTransportType), as the vehicle's own reference to its vehicle type does.
+ * <p>
+ * A fleet is physical or contractual (see {@link #fleetKind}), the same distinction as for vehicle types.
  * <p>
  * Not yet supported: TransportOrganisationRef and TypeOfFleetRef.
  */
@@ -65,6 +69,15 @@ public class Fleet extends DataManagedObjectStructure implements OwnedEntity {
 
     @Embedded
     private PrivateCodeStructure privateCode;
+
+    /**
+     * PHYSICAL: made of vehicles and physical vehicle types. CONTRACTUAL: made of contractual vehicle types only, and
+     * has no vehicles. Required when creating; fixed after creation. Null on incoming data means "not specified",
+     * which the saver accepts only for updates (it inherits the existing version's kind).
+     */
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, updatable = false)
+    private VehicleTypeKindEnumeration fleetKind;
 
     // Eager: GraphQL and the exports read the members after the query that loaded the fleet has ended.
     // SUBSELECT loads the members of all fleets of a query in one extra select.

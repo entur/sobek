@@ -24,6 +24,7 @@ import org.rutebanken.sobek.model.vehicle.VehicleTypeKindEnumeration;
 import org.rutebanken.sobek.error.CodedError;
 import org.rutebanken.sobek.error.ErrorCodeEnumeration;
 import org.rutebanken.sobek.error.OrganisationRefViolationException;
+import org.rutebanken.sobek.error.VehicleTypeKindViolationException;
 import org.rutebanken.sobek.organisation.OrganisationRegistry;
 import org.rutebanken.sobek.repository.FleetRepository;
 
@@ -101,11 +102,93 @@ class FleetVersionedSaverServiceTest {
     }
 
     @Test
-    @DisplayName("A fleet cannot have a contractual vehicle type")
-    void contractualTransportTypeIsRejected() {
+    @DisplayName("A physical fleet cannot have a contractual vehicle type")
+    void contractualTransportTypeInPhysicalFleetIsRejected() {
         Fleet fleet = fleet("AKT", type("AKT", 2L, VehicleTypeKindEnumeration.CONTRACTUAL));
 
-        assertThatThrownBy(() -> saver.saveNewVersion(fleet)).isInstanceOf(ValidationException.class).hasMessageContaining("contractual");
+        assertThatThrownBy(() -> saver.saveNewVersion(fleet)).isInstanceOf(VehicleTypeKindViolationException.class)
+                .hasMessageContaining("PHYSICAL fleet can only have PHYSICAL");
+    }
+
+    @Test
+    @DisplayName("A contractual fleet cannot have a physical vehicle type")
+    void physicalTransportTypeInContractualFleetIsRejected() {
+        Fleet fleet = fleet("AKT", type("AKT", 2L, VehicleTypeKindEnumeration.PHYSICAL));
+        fleet.setFleetKind(VehicleTypeKindEnumeration.CONTRACTUAL);
+
+        assertThatThrownBy(() -> saver.saveNewVersion(fleet)).isInstanceOf(VehicleTypeKindViolationException.class)
+                .hasMessageContaining("CONTRACTUAL fleet can only have CONTRACTUAL");
+    }
+
+    @Test
+    @DisplayName("A contractual fleet cannot have vehicles")
+    void contractualFleetWithMemberIsRejected() {
+        Fleet fleet = fleet("AKT", vehicle("AKT", 1L));
+        fleet.setFleetKind(VehicleTypeKindEnumeration.CONTRACTUAL);
+
+        assertThatThrownBy(() -> saver.saveNewVersion(fleet)).isInstanceOf(VehicleTypeKindViolationException.class)
+                .hasMessageContaining("cannot have vehicles");
+        verify(defaultVersionedSaverService, never()).saveNewVersion(any(Fleet.class), any());
+    }
+
+    @Test
+    @DisplayName("A contractual fleet can have contractual vehicle types")
+    void contractualFleetWithContractualTypesIsSaved() {
+        Fleet fleet = fleet("AKT", type("AKT", 2L, VehicleTypeKindEnumeration.CONTRACTUAL));
+        fleet.setFleetKind(VehicleTypeKindEnumeration.CONTRACTUAL);
+        when(defaultVersionedSaverService.saveNewVersion(any(Fleet.class), any())).thenReturn(fleet);
+
+        assertThat(saver.saveNewVersion(fleet)).isSameAs(fleet);
+    }
+
+    @Test
+    @DisplayName("The kind is required when a fleet is created")
+    void kindIsRequiredOnCreate() {
+        Fleet fleet = fleet("AKT");
+        fleet.setFleetKind(null);
+
+        assertThatThrownBy(() -> saver.saveNewVersion(fleet)).isInstanceOf(VehicleTypeKindViolationException.class)
+                .hasMessageContaining("fleetKind is required");
+    }
+
+    @Test
+    @DisplayName("An import can give the kind a new fleet gets when it does not say")
+    void kindWhenCreatingIsUsedForNewFleet() {
+        Fleet fleet = fleet("AKT");
+        fleet.setFleetKind(null);
+        when(defaultVersionedSaverService.saveNewVersion(any(Fleet.class), any())).thenReturn(fleet);
+
+        saver.saveNewVersion(fleet, VehicleTypeKindEnumeration.PHYSICAL);
+
+        assertThat(fleet.getFleetKind()).isEqualTo(VehicleTypeKindEnumeration.PHYSICAL);
+    }
+
+    @Test
+    @DisplayName("A new version that does not say its kind inherits the kind of the fleet")
+    void kindIsInheritedOnUpdate() {
+        Fleet existing = fleet("AKT");
+        existing.setFleetKind(VehicleTypeKindEnumeration.CONTRACTUAL);
+        when(fleetRepository.findFirstByNetexIdOrderByVersionDesc("AKT:Fleet:1")).thenReturn(existing);
+        Fleet update = fleet("AKT");
+        update.setFleetKind(null);
+        when(defaultVersionedSaverService.saveNewVersion(any(Fleet.class), any())).thenReturn(update);
+
+        saver.saveNewVersion(update, VehicleTypeKindEnumeration.PHYSICAL);
+
+        assertThat(update.getFleetKind()).isEqualTo(VehicleTypeKindEnumeration.CONTRACTUAL);
+    }
+
+    @Test
+    @DisplayName("The kind of a fleet cannot be changed")
+    void kindCannotBeChanged() {
+        Fleet existing = fleet("AKT");
+        existing.setFleetKind(VehicleTypeKindEnumeration.CONTRACTUAL);
+        when(fleetRepository.findFirstByNetexIdOrderByVersionDesc("AKT:Fleet:1")).thenReturn(existing);
+        Fleet update = fleet("AKT");
+        update.setFleetKind(VehicleTypeKindEnumeration.PHYSICAL);
+
+        assertThatThrownBy(() -> saver.saveNewVersion(update)).isInstanceOf(VehicleTypeKindViolationException.class)
+                .hasMessageContaining("cannot be changed");
     }
 
     @Test
@@ -130,6 +213,7 @@ class FleetVersionedSaverServiceTest {
         Fleet fleet = new Fleet();
         fleet.setNetexId("AKT:Fleet:1");
         fleet.setDataOwnerRef(owner);
+        fleet.setFleetKind(VehicleTypeKindEnumeration.PHYSICAL);
         for (Object reference : references) {
             if (reference instanceof Vehicle vehicle) {
                 fleet.getMembers().add(vehicle);

@@ -2,6 +2,7 @@ package org.rutebanken.sobek.versioning.save;
 
 import jakarta.validation.ValidationException;
 import org.rutebanken.sobek.error.VehicleTypeKindViolationException;
+import org.rutebanken.sobek.model.CustomKeyValueTypes;
 import org.rutebanken.sobek.model.vehicle.Fleet;
 import org.rutebanken.sobek.model.vehicle.Vehicle;
 import org.rutebanken.sobek.model.vehicle.VehicleType;
@@ -91,6 +92,13 @@ public class FleetVersionedSaverService {
         // the registry says so with a ValidationException
         if (fleet.getTransportOrganisationRef() != null) {
             organisationRegistry.validateOrganisationRef(fleet.getTransportOrganisationRef());
+        }
+
+        // The kind is a key value in NeTEx, and the export writes it from fleetKind. A key value of that name in the
+        // fleet would be written next to it, and the import could read the wrong one back.
+        if (fleet.getKeyValues().stream().anyMatch(keyValue -> CustomKeyValueTypes.FLEET_KIND_KEY.equals(keyValue.getKey()))) {
+            throw new ValidationException("Fleet " + fleetId + " has the key value " + CustomKeyValueTypes.FLEET_KIND_KEY
+                    + ", which is reserved for the kind of the fleet. Use fleetKind.");
         }
 
         if (kind == VehicleTypeKindEnumeration.CONTRACTUAL && !fleet.getMembers().isEmpty()) {

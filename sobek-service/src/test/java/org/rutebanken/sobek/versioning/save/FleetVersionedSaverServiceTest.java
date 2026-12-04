@@ -179,6 +179,17 @@ class FleetVersionedSaverServiceTest {
     }
 
     @Test
+    @DisplayName("The key value fleet-kind is reserved for the kind: the export would write two")
+    void reservedKindKeyValueIsRejected() {
+        Fleet fleet = fleet("AKT");
+        fleet.addKeyValue("fleet-kind", "CONTRACTUAL");
+
+        assertThatThrownBy(() -> saver.saveNewVersion(fleet)).isInstanceOf(ValidationException.class)
+                .hasMessageContaining("reserved");
+        verify(defaultVersionedSaverService, never()).saveNewVersion(any(Fleet.class), any());
+    }
+
+    @Test
     @DisplayName("The kind of a fleet cannot be changed")
     void kindCannotBeChanged() {
         Fleet existing = fleet("AKT");

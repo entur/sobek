@@ -363,8 +363,12 @@ class FleetGraphQLTest {
     }
 
     @Test
-    @DisplayName("The key value fleet-kind is reserved for the kind of the fleet")
-    void kindCannotBeGivenAsKeyValue() {
+    @DisplayName("The key values contract-number and fleet-kind are reserved for the contract number and the kind of the fleet")
+    void reservedKeyValuesAreRejected() {
+        graphql("mutation { createOrUpdateFleet(input: { fleetKind: PHYSICAL name: { value: \"Reserved\" lang: \"en\" } "
+                + "keyValues: [ { key: \"contract-number\" value: \"C-1\" } ] dataOwnerRef: \"AKT\" }) }")
+                .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))
+                .body("errors[0].message", containsString("reserved"));
         graphql("mutation { createOrUpdateFleet(input: { fleetKind: PHYSICAL name: { value: \"Reserved\" lang: \"en\" } "
                 + "keyValues: [ { key: \"fleet-kind\" value: \"CONTRACTUAL\" } ] dataOwnerRef: \"AKT\" }) }")
                 .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))

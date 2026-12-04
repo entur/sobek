@@ -94,12 +94,11 @@ public class FleetVersionedSaverService {
             organisationRegistry.validateOrganisationRef(fleet.getTransportOrganisationRef());
         }
 
-        // The kind is a key value in NeTEx, and the export writes it from fleetKind. A key value of that name in the
-        // fleet would be written next to it, and the import could read the wrong one back.
-        if (fleet.getKeyValues().stream().anyMatch(keyValue -> CustomKeyValueTypes.FLEET_KIND_KEY.equals(keyValue.getKey()))) {
-            throw new ValidationException("Fleet " + fleetId + " has the key value " + CustomKeyValueTypes.FLEET_KIND_KEY
-                    + ", which is reserved for the kind of the fleet. Use fleetKind.");
-        }
+        // The kind and the contract number are key values in NeTEx, and the export writes them from fleetKind and
+        // contractNumber. A key value of that name in the fleet would be written next to them, and the import could
+        // read the wrong one back.
+        rejectReservedKeyValue(fleet, fleetId, CustomKeyValueTypes.FLEET_KIND_KEY, "fleetKind");
+        rejectReservedKeyValue(fleet, fleetId, CustomKeyValueTypes.CONTRACT_NUMBER_KEY, "contractNumber");
 
         if (kind == VehicleTypeKindEnumeration.CONTRACTUAL && !fleet.getMembers().isEmpty()) {
             throw new VehicleTypeKindViolationException("Fleet " + fleetId + " is contractual and cannot have vehicles as members. Only a physical fleet can.");
@@ -134,6 +133,13 @@ public class FleetVersionedSaverService {
             if (isDeactivated(transportType)) {
                 throw new ValidationException("Fleet " + fleetId + " has the transport type " + transportType.getNetexId() + ", which is deactivated.");
             }
+        }
+    }
+
+    private static void rejectReservedKeyValue(Fleet fleet, String fleetId, String key, String property) {
+        if (fleet.getKeyValues().stream().anyMatch(keyValue -> key.equals(keyValue.getKey()))) {
+            throw new ValidationException("Fleet " + fleetId + " has the key value " + key
+                    + ", which is reserved. Use " + property + ".");
         }
     }
 

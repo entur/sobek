@@ -13,6 +13,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.rutebanken.sobek.model.CustomKeyValueTypes;
+import org.rutebanken.sobek.model.vehicle.VehicleTypeKindEnumeration;
 import org.rutebanken.sobek.netex.id.NetexIdHelper;
 import org.rutebanken.sobek.netex.id.ValidPrefixList;
 import org.rutebanken.sobek.repository.reference.ReferenceResolver;
@@ -195,6 +196,41 @@ class FleetMapperTest extends DataManagedObjectStructureMapperTestBase<
         assertThat(back.getTransportOrganisationRef()).isEqualTo("NOG:Operator:7");
         assertThat(back.getContractNumber()).isEqualTo("C-7");
         assertThat(back.getKeyValues()).extracting("key").containsExactly("depot");
+    }
+
+    @Test
+    @DisplayName("The kind of the fleet is written as a key value, and is read back from it without staying a key value")
+    void fleetKindIsAKeyValue() {
+        org.rutebanken.sobek.model.vehicle.Fleet sobek = sobekFleet();
+        sobek.setFleetKind(VehicleTypeKindEnumeration.CONTRACTUAL);
+        sobek.addKeyValue("depot", "North");
+
+        org.entur.netex2.model.Fleet netex = mapper.mapToNetex(sobek, context);
+
+        assertThat(netex.getKeyList().getKeyValue()).extracting("key", "value")
+                .containsExactlyInAnyOrder(
+                        org.assertj.core.groups.Tuple.tuple(CustomKeyValueTypes.FLEET_KIND_KEY, "CONTRACTUAL"),
+                        org.assertj.core.groups.Tuple.tuple("depot", "North"));
+
+        org.rutebanken.sobek.model.vehicle.Fleet back = mapper.mapToSobek(netex, context);
+        assertThat(back.getFleetKind()).isEqualTo(VehicleTypeKindEnumeration.CONTRACTUAL);
+        assertThat(back.getKeyValues()).extracting("key").containsExactly("depot");
+    }
+
+    @Test
+    @DisplayName("Without the key value the fleet has no kind: the saver inherits it, or an import defaults it")
+    void noFleetKindKeyValue() {
+        assertThat(mapper.mapToSobek(netexFleet(), context).getFleetKind()).isNull();
+    }
+
+    @Test
+    @DisplayName("A kind that is not PHYSICAL or CONTRACTUAL is refused")
+    void unknownFleetKindIsRefused() {
+        org.entur.netex2.model.Fleet netex = netexFleet();
+        netex.withKeyList(new KeyListStructure().withKeyValue(keyValue(CustomKeyValueTypes.FLEET_KIND_KEY, "HYBRID")));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> mapper.mapToSobek(netex, context))
+                .hasMessageContaining("PHYSICAL or CONTRACTUAL");
     }
 
     private org.entur.netex2.model.Fleet netexFleet() {

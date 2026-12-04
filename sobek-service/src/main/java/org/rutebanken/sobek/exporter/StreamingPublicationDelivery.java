@@ -168,11 +168,11 @@ public class StreamingPublicationDelivery {
         prepareVehicleModels(exportedVehicleTypes, mappedVehicleModelCount, netexResourceFrame);
         if (exportParams.getVehicleTypeKind().includesPhysical()) {
             prepareVehicles(exportParams.getDataOwner(), mappedVehicleCount, netexResourceFrame);
-            // Fleets are made of physical vehicles and vehicle types, so they are exported with those
-            prepareFleets(exportParams.getDataOwner(), mappedFleetCount, framesRelStructure);
         } else {
             logger.info("Contractual vehicle types requested only, skipping vehicles");
         }
+        // A fleet is exported with the vehicle types of its kind, which is the kind selected (both for BOTH)
+        prepareFleets(exportParams.getDataOwner(), exportParams.getVehicleTypeKind().toKindOrNull(), mappedFleetCount, framesRelStructure);
         prepareDeckPlans(exportParams.getDataOwner(), exportParams.getVehicleTypeKind(), netexResourceFrame, null);
         prepareEquipments(exportParams.getDataOwner(), netexResourceFrame);
 
@@ -292,9 +292,9 @@ public class StreamingPublicationDelivery {
      * The fleets are in a mobility service frame of their own, next to the resource frame. The frame is left out
      * when there are no fleets.
      */
-    private void prepareFleets(String dataOwnerRef, AtomicInteger mappedFleetCount, Frames_RelStructure framesRelStructure) {
+    private void prepareFleets(String dataOwnerRef, VehicleTypeKindEnumeration fleetKind, AtomicInteger mappedFleetCount, Frames_RelStructure framesRelStructure) {
         List<org.rutebanken.sobek.model.vehicle.Fleet> fleetsInDb = fleetRepository
-                .findCurrentFiltered(dataOwnerRef, null, null, Pageable.unpaged())
+                .findCurrentFiltered(dataOwnerRef, null, null, fleetKind, Pageable.unpaged())
                 .getContent();
 
         if (fleetsInDb.isEmpty()) {

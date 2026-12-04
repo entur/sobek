@@ -11,4 +11,7 @@ public final class CustomKeyValueTypes {
     /** The key of the key value that the contract number of a fleet is in, in NeTEx. */
     public static final String CONTRACT_NUMBER_KEY = "contract-number";
 
+    /** The key of the key value that the kind (PHYSICAL or CONTRACTUAL) of a fleet is in, in NeTEx. */
+    public static final String FLEET_KIND_KEY = "fleet-kind";
+
 }

@@ -1,6 +1,7 @@
 package org.rutebanken.sobek.repository;
 
 import org.rutebanken.sobek.model.vehicle.Fleet;
+import org.rutebanken.sobek.model.vehicle.VehicleTypeKindEnumeration;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
@@ -9,9 +10,10 @@ import java.util.List;
 public interface FleetRepositoryCustom extends DataManagedObjectStructureRepository<Fleet> {
 
     /**
-     * Current fleets, optionally limited to a data owner, a list of NeTEx ids and a name (a part of the name, in any case).
+     * Current fleets, optionally limited to a data owner, a list of NeTEx ids, a name (a part of the name, in any case)
+     * and a kind (null for both kinds).
      */
-    Page<Fleet> findCurrentFiltered(String dataOwnerRef, List<String> netexIds, String name, Pageable pageable);
+    Page<Fleet> findCurrentFiltered(String dataOwnerRef, List<String> netexIds, String name, VehicleTypeKindEnumeration fleetKind, Pageable pageable);
 
     List<String> findCurrentNeTExIds();
 

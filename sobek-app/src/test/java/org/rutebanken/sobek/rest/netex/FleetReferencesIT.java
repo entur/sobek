@@ -117,6 +117,7 @@ class FleetReferencesIT {
         Fleet fleet = new Fleet();
         fleet.setName(new EmbeddableMultilingualString("Key value fleet", "en"));
         fleet.setDataOwnerRef(DATA_OWNER);
+        fleet.setFleetKind(org.rutebanken.sobek.model.vehicle.VehicleTypeKindEnumeration.PHYSICAL);
         fleet.addKeyValue("garage", "North");
         Fleet first = fleetSaver.saveNewVersion(fleet);
 
@@ -203,6 +204,7 @@ class FleetReferencesIT {
         Fleet fleet = new Fleet();
         fleet.setName(new EmbeddableMultilingualString(name, "en"));
         fleet.setDataOwnerRef(DATA_OWNER);
+        fleet.setFleetKind(org.rutebanken.sobek.model.vehicle.VehicleTypeKindEnumeration.PHYSICAL);
         fleet.getMembers().addAll(members);
         fleet.getTransportTypes().addAll(transportTypes);
         Fleet saved = fleetSaver.saveNewVersion(fleet);

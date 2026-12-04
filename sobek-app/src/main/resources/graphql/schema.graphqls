@@ -195,6 +195,8 @@ input FleetSharingInput {
 input FleetFilter {
     netexIds: [String!]
     name: String
+    "Only fleets of this kind. Both kinds if not given."
+    fleetKind: VehicleTypeKind
     dataOwnerRef: String!
 }
 
@@ -363,6 +365,8 @@ type VehiclePage {
 type Fleet {
     dataOwnerRef: String!
     netexId: String!
+    "PHYSICAL: made of vehicles and physical vehicle types. CONTRACTUAL: made of contractual vehicle types only, and has no vehicles."
+    fleetKind: VehicleTypeKind!
     name: MultilingualString
     shortName: MultilingualString
     description: MultilingualString
@@ -387,6 +391,8 @@ type Fleet {
 
 input FleetInput {
     netexId: String
+    "Required when creating a fleet. Fixed after creation: if given for an existing fleet, it must be the kind it has."
+    fleetKind: VehicleTypeKind
     name: MultilingualStringInput
     shortName: MultilingualStringInput
     description: MultilingualStringInput
@@ -396,9 +402,9 @@ input FleetInput {
     transportOrganisationRef: String
     "Replaces the contract number of the previous version"
     contractNumber: String
-    "The list replaces the members of the previous version. The vehicles must exist and have the same data owner as the fleet."
+    "The list replaces the members of the previous version. The vehicles must exist and have the same data owner as the fleet. A contractual fleet cannot have members."
     members: [VehicleReferenceInput!]
-    "The list replaces the transport types of the previous version. They must be physical vehicle types of the same data owner as the fleet."
+    "The list replaces the transport types of the previous version. They must be vehicle types of the kind of the fleet (physical or contractual) and of the same data owner as the fleet."
     transportTypes: [VehicleTypeReferenceInput!]
     dataOwnerRef: String!
 }

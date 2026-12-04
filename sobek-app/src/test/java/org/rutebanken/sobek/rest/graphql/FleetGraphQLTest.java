@@ -293,10 +293,10 @@ class FleetGraphQLTest {
                 .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))
                 .body("errors[0].message", containsString("At least one vehicle or vehicle type"));
 
-        // A fleet can only have physical vehicle types
+        // A physical fleet can only have physical vehicle types
         graphql(change("addToFleet", fleetId, List.of(), List.of(contractualType)))
                 .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))
-                .body("errors[0].message", containsString("contractual"));
+                .body("errors[0].message", containsString("CONTRACTUAL"));
 
         // One thing that is refused refuses the whole call: the vehicle that was fine is not added either
         graphql(change("addToFleet", fleetId, List.of(other), List.of(contractualType)))
@@ -306,6 +306,81 @@ class FleetGraphQLTest {
                 .body("data.fleets.content[0].version", equalTo("1"))
                 .body("data.fleets.content[0].members.netexId", org.hamcrest.Matchers.contains(vehicle))
                 .body("data.fleets.content[0].transportTypes", org.hamcrest.Matchers.empty());
+    }
+
+    @Test
+    @DisplayName("A contractual fleet is made of contractual vehicle types, has no vehicles, and is found by its kind")
+    void contractualFleet() {
+        String contractualType = createVehicleType("AKT", "CONTRACTUAL");
+        String physicalType = createVehicleType("AKT", "PHYSICAL");
+        String vehicle = createVehicle("AKT", physicalType, "Physical bus");
+
+        String contractualFleet = graphql("mutation { createOrUpdateFleet(input: { fleetKind: CONTRACTUAL name: { value: \"Contract\" lang: \"en\" } "
+                + "transportTypes: [ { netexId: \"" + contractualType + "\" } ] dataOwnerRef: \"AKT\" }) }")
+                .body("errors", nullValue()).extract().path("data.createOrUpdateFleet");
+        String physicalFleet = createFleet("AKT", "Physical", "members: [ { netexId: \"" + vehicle + "\" } ] transportTypes: [ { netexId: \"" + physicalType + "\" } ]");
+
+        readFleet(contractualFleet, "AKT")
+                .body("data.fleets.content[0].fleetKind", equalTo("CONTRACTUAL"))
+                .body("data.fleets.content[0].transportTypes.netexId", org.hamcrest.Matchers.contains(contractualType));
+        readFleet(physicalFleet, "AKT").body("data.fleets.content[0].fleetKind", equalTo("PHYSICAL"));
+
+        graphql("{ fleets(filter: { fleetKind: CONTRACTUAL dataOwnerRef: \"AKT\" }) { content { netexId } } }")
+                .body("data.fleets.content.netexId", org.hamcrest.Matchers.hasItem(contractualFleet))
+                .body("data.fleets.content.netexId", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(physicalFleet)));
+        graphql("{ fleets(filter: { fleetKind: PHYSICAL dataOwnerRef: \"AKT\" }) { content { netexId } } }")
+                .body("data.fleets.content.netexId", org.hamcrest.Matchers.hasItem(physicalFleet))
+                .body("data.fleets.content.netexId", org.hamcrest.Matchers.not(org.hamcrest.Matchers.hasItem(contractualFleet)));
+    }
+
+    @Test
+    @DisplayName("A contractual fleet cannot get vehicles or physical vehicle types, and the kind of a fleet cannot change")
+    void contractualFleetRules() {
+        String contractualType = createVehicleType("AKT", "CONTRACTUAL");
+        String physicalType = createVehicleType("AKT", "PHYSICAL");
+        String vehicle = createVehicle("AKT", physicalType, "Physical bus");
+        String fleetId = graphql("mutation { createOrUpdateFleet(input: { fleetKind: CONTRACTUAL name: { value: \"Contract\" lang: \"en\" } "
+                + "transportTypes: [ { netexId: \"" + contractualType + "\" } ] dataOwnerRef: \"AKT\" }) }")
+                .body("errors", nullValue()).extract().path("data.createOrUpdateFleet");
+
+        graphql(change("addToFleet", fleetId, List.of(vehicle), List.of()))
+                .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))
+                .body("errors[0].message", containsString("cannot have vehicles"));
+        graphql(change("addToFleet", fleetId, List.of(), List.of(physicalType)))
+                .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))
+                .body("errors[0].message", containsString("CONTRACTUAL fleet can only have CONTRACTUAL"));
+        graphql("mutation { createOrUpdateFleet(input: { netexId: \"" + fleetId + "\" fleetKind: PHYSICAL name: { value: \"Contract\" lang: \"en\" } dataOwnerRef: \"AKT\" }) }")
+                .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))
+                .body("errors[0].message", containsString("cannot be changed"));
+
+        // An update that does not say the kind keeps it
+        graphql("mutation { createOrUpdateFleet(input: { netexId: \"" + fleetId + "\" name: { value: \"Renamed\" lang: \"en\" } "
+                + "transportTypes: [ { netexId: \"" + contractualType + "\" } ] dataOwnerRef: \"AKT\" }) }")
+                .body("errors", nullValue());
+        readFleet(fleetId, "AKT")
+                .body("data.fleets.content[0].version", equalTo("2"))
+                .body("data.fleets.content[0].fleetKind", equalTo("CONTRACTUAL"));
+    }
+
+    @Test
+    @DisplayName("The key values contract-number and fleet-kind are reserved for the contract number and the kind of the fleet")
+    void reservedKeyValuesAreRejected() {
+        graphql("mutation { createOrUpdateFleet(input: { fleetKind: PHYSICAL name: { value: \"Reserved\" lang: \"en\" } "
+                + "keyValues: [ { key: \"contract-number\" value: \"C-1\" } ] dataOwnerRef: \"AKT\" }) }")
+                .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))
+                .body("errors[0].message", containsString("reserved"));
+        graphql("mutation { createOrUpdateFleet(input: { fleetKind: PHYSICAL name: { value: \"Reserved\" lang: \"en\" } "
+                + "keyValues: [ { key: \"fleet-kind\" value: \"CONTRACTUAL\" } ] dataOwnerRef: \"AKT\" }) }")
+                .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))
+                .body("errors[0].message", containsString("reserved"));
+    }
+
+    @Test
+    @DisplayName("The kind is required when a fleet is created")
+    void kindIsRequiredOnCreate() {
+        graphql("mutation { createOrUpdateFleet(input: { name: { value: \"No kind\" lang: \"en\" } dataOwnerRef: \"AKT\" }) }")
+                .body("errors[0].extensions.classification", equalTo("BAD_REQUEST"))
+                .body("errors[0].message", containsString("fleetKind is required"));
     }
 
     /** An addToFleet or removeFromFleet mutation for the fleet, with the vehicles and the vehicle types that are not empty. */
@@ -326,8 +401,12 @@ class FleetGraphQLTest {
     }
 
     private String createVehicleType(String dataOwner) {
+        return createVehicleType(dataOwner, "PHYSICAL");
+    }
+
+    private String createVehicleType(String dataOwner, String kind) {
         return graphql("mutation { createOrUpdateVehicleType(input: { name: { value: \"Fleet test type\" lang: \"en\" } transportMode: BUS "
-                + "vehicleTypeKind: PHYSICAL dataOwnerRef: \"" + dataOwner + "\" }) }")
+                + "vehicleTypeKind: " + kind + " dataOwnerRef: \"" + dataOwner + "\" }) }")
                 .body("errors", nullValue())
                 .extract().path("data.createOrUpdateVehicleType");
     }
@@ -346,13 +425,13 @@ class FleetGraphQLTest {
     }
 
     private static String createMutation(String dataOwner, String name, String extraFields) {
-        return "mutation { createOrUpdateFleet(input: { name: { value: \"" + name + "\" lang: \"en\" } " + extraFields
+        return "mutation { createOrUpdateFleet(input: { fleetKind: PHYSICAL name: { value: \"" + name + "\" lang: \"en\" } " + extraFields
                 + " dataOwnerRef: \"" + dataOwner + "\" }) }";
     }
 
     private ValidatableResponse readFleet(String fleetId, String dataOwner) {
         return graphql("{ fleets(filter: { netexIds: [\"" + fleetId + "\"] dataOwnerRef: \"" + dataOwner + "\" }) { totalElements content { "
-                + "netexId version dataOwnerRef name { value } shortName { value } privateCode { type value } keyValues { key value } "
+                + "netexId version dataOwnerRef fleetKind name { value } shortName { value } privateCode { type value } keyValues { key value } "
                 + "transportOrganisationRef contractNumber "
                 + "members { netexId name { value } } transportTypes { netexId } } } }");
     }

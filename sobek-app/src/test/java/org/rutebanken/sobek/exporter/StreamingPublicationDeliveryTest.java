@@ -92,7 +92,7 @@ class StreamingPublicationDeliveryTest {
             .thenReturn(new PublicationDeliveryStructure());
 
         // No data: the tests are about which repository methods are used, and with what arguments
-        lenient().when(fleetRepository.findCurrentFiltered(any(), any(), any(), any(Pageable.class)))
+        lenient().when(fleetRepository.findCurrentFiltered(any(), any(), any(), any(), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of()));
         lenient().when(vehicleRepository.findCurrentFiltered(any(), any(), any(), any(), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of()));
@@ -148,6 +148,14 @@ class StreamingPublicationDeliveryTest {
         verify(vehicleTypeRepository).findCurrentFiltered(eq(DATA_OWNER), isNull(), isNull(), eq(VehicleTypeKindEnumeration.PHYSICAL), isNull(), eq(Pageable.unpaged()));
         verify(deckPlanRepository).findCurrentFiltered(eq(DATA_OWNER), isNull(), isNull(), eq(VehicleTypeKindEnumeration.PHYSICAL), isNull(), eq(Pageable.unpaged()));
         verify(vehicleRepository).findCurrentFiltered(eq(DATA_OWNER), isNull(), isNull(), isNull(), eq(Pageable.unpaged()));
+        verify(fleetRepository).findCurrentFiltered(eq(DATA_OWNER), isNull(), isNull(), eq(VehicleTypeKindEnumeration.PHYSICAL), eq(Pageable.unpaged()));
+    }
+
+    @Test
+    void streamVehicles_both_exportsFleetsOfBothKinds() throws Exception {
+        streamingPublicationDelivery.streamVehicles(exportParamsFor(DATA_OWNER, VehicleTypeKindSelection.BOTH), new ByteArrayOutputStream());
+
+        verify(fleetRepository).findCurrentFiltered(eq(DATA_OWNER), isNull(), isNull(), isNull(), eq(Pageable.unpaged()));
     }
 
     @Test
@@ -157,6 +165,7 @@ class StreamingPublicationDeliveryTest {
         verify(vehicleTypeRepository).findCurrentFiltered(eq(DATA_OWNER), isNull(), isNull(), eq(VehicleTypeKindEnumeration.CONTRACTUAL), isNull(), eq(Pageable.unpaged()));
         verify(deckPlanRepository).findCurrentFiltered(eq(DATA_OWNER), isNull(), isNull(), eq(VehicleTypeKindEnumeration.CONTRACTUAL), isNull(), eq(Pageable.unpaged()));
         verify(vehicleRepository, never()).findCurrentFiltered(any(), any(), any(), any(), any(Pageable.class));
+        verify(fleetRepository).findCurrentFiltered(eq(DATA_OWNER), isNull(), isNull(), eq(VehicleTypeKindEnumeration.CONTRACTUAL), eq(Pageable.unpaged()));
     }
 
     @Test

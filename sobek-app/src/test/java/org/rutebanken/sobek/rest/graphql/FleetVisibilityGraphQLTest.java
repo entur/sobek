@@ -300,7 +300,7 @@ class FleetVisibilityGraphQLTest {
     }
 
     private String createFleet(String name, String member, String type) {
-        return graphql("mutation { createOrUpdateFleet(input: { name: { value: \"" + name + "\" lang: \"en\" } "
+        return graphql("mutation { createOrUpdateFleet(input: { fleetKind: PHYSICAL name: { value: \"" + name + "\" lang: \"en\" } "
                 + "members: [ { netexId: \"" + member + "\" } ] transportTypes: [ { netexId: \"" + type + "\" } ] dataOwnerRef: \"" + OWNER + "\" }) }")
                 .body("errors", nullValue()).extract().path("data.createOrUpdateFleet");
     }

@@ -216,7 +216,7 @@ class FleetSharingGraphQLTest {
                 .body("errors", nullValue()).extract().path("data.createOrUpdateVehicleType");
         String member = createVehicle(type, "Sharing " + name + " member");
         String outsider = createVehicle(type, "Sharing " + name + " outsider");
-        String fleet = graphql("mutation { createOrUpdateFleet(input: { name: { value: \"Sharing " + name + " fleet\" lang: \"en\" } "
+        String fleet = graphql("mutation { createOrUpdateFleet(input: { fleetKind: PHYSICAL name: { value: \"Sharing " + name + " fleet\" lang: \"en\" } "
                 + "members: [ { netexId: \"" + member + "\" } ] transportTypes: [ { netexId: \"" + type + "\" } ] dataOwnerRef: \"" + OWNER + "\" }) }")
                 .body("errors", nullValue()).extract().path("data.createOrUpdateFleet");
         return new Fixture(fleet, type, member, outsider);

@@ -105,6 +105,8 @@ public class DefaultMergingVersionedSaverService {
 
         if(existingVersion == null) {
             newVersion.setCreated(defaultValidFrom);
+            // Changed is when the object last changed, which for a first version is when it was created
+            newVersion.setChanged(defaultValidFrom);
             // If the new incoming version has the version attribute set, reset it.
             // For sobek, this is the first time this entity with this ID is saved
             newVersion.setVersion(-1L);

@@ -106,6 +106,42 @@ class ChangedSetOnNewVersionIT {
         assertThat(jdbcTemplate.queryForObject("SELECT changed = created FROM deck_plan WHERE netex_id = ?", Boolean.class, id)).isTrue();
     }
 
+    @Test
+    @DisplayName("The objects owned by an imported object have created and changed set, as the object has")
+    void ownedObjects() throws Exception {
+        long run = 700_000_000L + (System.nanoTime() % 100_000_000L);
+        importFixture("/fixtures/vehicle-type-import-basic.xml", "EXT:VehicleType:" + run, run);
+        importFixture("/fixtures/train-import.xml", "EXT:Train:" + run, run);
+        importFixture("/fixtures/deck-plan-import-with-nested-external-ids.xml", "EXT:DeckPlan:" + run, run);
+
+        // The children are in tables of their own: they must have been saved for the check to mean anything
+        for (String table : List.of("passenger_capacity", "train_component", "deck_space")) {
+            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Long.class)).as("rows in " + table).isPositive();
+        }
+
+        List<String> tables = jdbcTemplate.queryForList(
+                "SELECT c.table_name FROM information_schema.columns c"
+                        + " JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'"
+                        + " WHERE c.table_schema = current_schema() AND c.column_name = 'created'"
+                        + " AND EXISTS (SELECT 1 FROM information_schema.columns c2 WHERE c2.table_schema = c.table_schema"
+                        + " AND c2.table_name = c.table_name AND c2.column_name = 'changed')", String.class);
+        assertThat(tables).contains("passenger_capacity", "train_component", "deck_space");
+        for (String table : tables) {
+            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE created IS NULL OR changed IS NULL", Long.class))
+                    .as("rows in " + table + " without created or changed").isZero();
+        }
+    }
+
+    private void importFixture(String fixture, String id, long run) throws Exception {
+        String xml;
+        try (var in = getClass().getResourceAsStream(fixture)) {
+            xml = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("@ID@", id).replace("@RUN@", String.valueOf(run));
+        }
+        given().contentType("application/xml").body(xml)
+                .when().post("/services/vehicles/netex?vehicleTypeKind=PHYSICAL")
+                .then().statusCode(200);
+    }
+
     private String createVehicleType(String netexId, String name) {
         return graphqlOk("mutation { createOrUpdateVehicleType(input: { " + (netexId == null ? "" : "netexId: \"" + netexId + "\" ")
                 + "name: { value: \"" + name + "\" lang: \"en\" } transportMode: BUS vehicleTypeKind: PHYSICAL dataOwnerRef: \"AKT\" }) }")

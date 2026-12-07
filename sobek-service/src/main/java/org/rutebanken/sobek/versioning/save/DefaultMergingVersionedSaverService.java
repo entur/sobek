@@ -137,6 +137,7 @@ public class DefaultMergingVersionedSaverService {
         }
         netexIdAssigner.assignMissingNetexIdsInTree(newVersion);
         netexIdAssigner.assignVersionOfRootToOwnedEntities(newVersion);
+        netexIdAssigner.assignTimestampsOfRootToOwnedEntities(newVersion);
 
         newVersion = entityInVersionRepository.save(newVersion);
         if(existingVersion != null) {

@@ -148,6 +148,24 @@ public class NetexIdAssigner {
         }
     }
 
+    /**
+     * Gives every object owned by the root the timestamps of the root. Like the root, an owned object is a row of this
+     * version: it has changed when the version was saved, and it was created then unless it is a copy of one that
+     * already has a creation time. The root must have its changed set.
+     *
+     * @param root the entity about to be saved, with created and changed set
+     */
+    public void assignTimestampsOfRootToOwnedEntities(EntityInVersionStructure root) {
+        for (IdentifiedEntity owned : ownedEntities(root, false)) {
+            if (owned instanceof EntityInVersionStructure versioned) {
+                if (versioned.getCreated() == null) {
+                    versioned.setCreated(root.getChanged());
+                }
+                versioned.setChanged(root.getChanged());
+            }
+        }
+    }
+
     private record OwnedKey(Class<?> type, String importedId) {
     }
 

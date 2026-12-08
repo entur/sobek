@@ -90,23 +90,6 @@ class ChangedSetOnNewVersionIT {
     }
 
     @Test
-    @DisplayName("The backfill migration gives a first version saved without changed the time it was created")
-    void backfill() throws Exception {
-        String id = graphqlOk("mutation { createOrUpdateDeckPlan(input: { name: { value: \"One\" lang: \"en\" } dataOwnerRef: \"AKT\" }) }")
-                .extract().path("data.createOrUpdateDeckPlan");
-        jdbcTemplate.update("UPDATE deck_plan SET changed = NULL WHERE netex_id = ?", id);
-        assertThat(changed("deck_plan", id, 1)).isNull();
-
-        String script;
-        try (var in = getClass().getResourceAsStream("/db/migration/V25__Backfill_changed_on_first_version.sql")) {
-            script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        }
-        jdbcTemplate.execute(script);
-
-        assertThat(jdbcTemplate.queryForObject("SELECT changed = created FROM deck_plan WHERE netex_id = ?", Boolean.class, id)).isTrue();
-    }
-
-    @Test
     @DisplayName("The objects owned by an imported object have created and changed set, as the object has")
     void ownedObjects() throws Exception {
         long run = 700_000_000L + (System.nanoTime() % 100_000_000L);

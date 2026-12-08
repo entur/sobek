@@ -110,8 +110,9 @@ class ChangedSetOnNewVersionIT {
                         + " AND c2.table_name = c.table_name AND c2.column_name = 'changed')", String.class);
         assertThat(tables).contains("passenger_capacity", "train_component", "deck_space");
         for (String table : tables) {
-            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE created IS NULL OR changed IS NULL", Long.class))
-                    .as("rows in " + table + " without created or changed").isZero();
+            List<Map<String, Object>> bad = jdbcTemplate.queryForList(
+                "SELECT * FROM " + table + " WHERE created IS NULL OR changed IS NULL LIMIT 5");
+            assertThat(bad).as("rows in " + table + " without created or changed").isEmpty();
         }
     }
 
@@ -135,7 +136,7 @@ class ChangedSetOnNewVersionIT {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT changed FROM " + table + " WHERE netex_id = ? AND version = ?", netexId, version);
         assertThat(rows).as("version " + version + " of " + netexId).hasSize(1);
-        return rows.get(0).get("changed");
+        return rows.getFirst().get("changed");
     }
 
     private ValidatableResponse graphqlOk(String query) {

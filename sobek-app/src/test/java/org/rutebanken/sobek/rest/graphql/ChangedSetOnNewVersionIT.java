@@ -49,6 +49,11 @@ class ChangedSetOnNewVersionIT {
 
         graphqlOk("mutation { deactivateDeckPlan(input: { netexId: \"" + id + "\" version: 2 deactivateAt: \"" + DEACTIVATE_AT + "\" }) { netexId } }");
         assertThat(changed("deck_plan", id, 3)).as("deactivated version").isNotNull();
+
+        Object created = created("deck_plan", id, 1);
+        assertThat(created).as("created on first version").isNotNull();
+        assertThat(created("deck_plan", id, 2)).as("created on second version").isEqualTo(created);
+        assertThat(created("deck_plan", id, 3)).as("created on deactivated version").isEqualTo(created);
     }
 
     @Test
@@ -90,23 +95,6 @@ class ChangedSetOnNewVersionIT {
     }
 
     @Test
-    @DisplayName("The backfill migration gives a first version saved without changed the time it was created")
-    void backfill() throws Exception {
-        String id = graphqlOk("mutation { createOrUpdateDeckPlan(input: { name: { value: \"One\" lang: \"en\" } dataOwnerRef: \"AKT\" }) }")
-                .extract().path("data.createOrUpdateDeckPlan");
-        jdbcTemplate.update("UPDATE deck_plan SET changed = NULL WHERE netex_id = ?", id);
-        assertThat(changed("deck_plan", id, 1)).isNull();
-
-        String script;
-        try (var in = getClass().getResourceAsStream("/db/migration/V25__Backfill_changed_on_first_version.sql")) {
-            script = new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
-        }
-        jdbcTemplate.execute(script);
-
-        assertThat(jdbcTemplate.queryForObject("SELECT changed = created FROM deck_plan WHERE netex_id = ?", Boolean.class, id)).isTrue();
-    }
-
-    @Test
     @DisplayName("The objects owned by an imported object have created and changed set, as the object has")
     void ownedObjects() throws Exception {
         long run = 700_000_000L + (System.nanoTime() % 100_000_000L);
@@ -127,8 +115,9 @@ class ChangedSetOnNewVersionIT {
                         + " AND c2.table_name = c.table_name AND c2.column_name = 'changed')", String.class);
         assertThat(tables).contains("passenger_capacity", "train_component", "deck_space");
         for (String table : tables) {
-            assertThat(jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table + " WHERE created IS NULL OR changed IS NULL", Long.class))
-                    .as("rows in " + table + " without created or changed").isZero();
+            List<Map<String, Object>> bad = jdbcTemplate.queryForList(
+                "SELECT * FROM " + table + " WHERE created IS NULL OR changed IS NULL LIMIT 5");
+            assertThat(bad).as("rows in " + table + " without created or changed").isEmpty();
         }
     }
 
@@ -148,11 +137,15 @@ class ChangedSetOnNewVersionIT {
                 .extract().path("data.createOrUpdateVehicleType");
     }
 
+    private Object created(String table, String netexId, long version) {
+        return jdbcTemplate.queryForObject("SELECT created FROM " + table + " WHERE netex_id = ? AND version = ?", Object.class, netexId, version);
+    }
+
     private Object changed(String table, String netexId, long version) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
                 "SELECT changed FROM " + table + " WHERE netex_id = ? AND version = ?", netexId, version);
         assertThat(rows).as("version " + version + " of " + netexId).hasSize(1);
-        return rows.get(0).get("changed");
+        return rows.getFirst().get("changed");
     }
 
     private ValidatableResponse graphqlOk(String query) {

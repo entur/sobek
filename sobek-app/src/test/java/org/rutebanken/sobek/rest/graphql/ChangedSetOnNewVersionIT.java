@@ -49,6 +49,11 @@ class ChangedSetOnNewVersionIT {
 
         graphqlOk("mutation { deactivateDeckPlan(input: { netexId: \"" + id + "\" version: 2 deactivateAt: \"" + DEACTIVATE_AT + "\" }) { netexId } }");
         assertThat(changed("deck_plan", id, 3)).as("deactivated version").isNotNull();
+
+        Object created = created("deck_plan", id, 1);
+        assertThat(created).as("created on first version").isNotNull();
+        assertThat(created("deck_plan", id, 2)).as("created on second version").isEqualTo(created);
+        assertThat(created("deck_plan", id, 3)).as("created on deactivated version").isEqualTo(created);
     }
 
     @Test
@@ -130,6 +135,10 @@ class ChangedSetOnNewVersionIT {
         return graphqlOk("mutation { createOrUpdateVehicleType(input: { " + (netexId == null ? "" : "netexId: \"" + netexId + "\" ")
                 + "name: { value: \"" + name + "\" lang: \"en\" } transportMode: BUS vehicleTypeKind: PHYSICAL dataOwnerRef: \"AKT\" }) }")
                 .extract().path("data.createOrUpdateVehicleType");
+    }
+
+    private Object created(String table, String netexId, long version) {
+        return jdbcTemplate.queryForObject("SELECT created FROM " + table + " WHERE netex_id = ? AND version = ?", Object.class, netexId, version);
     }
 
     private Object changed(String table, String netexId, long version) {

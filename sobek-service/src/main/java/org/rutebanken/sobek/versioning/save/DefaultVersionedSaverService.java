@@ -95,6 +95,8 @@ public class DefaultVersionedSaverService {
             newVersion.setVersion(-1L);
         } else {
             newVersion.setVersion(existingVersion.getVersion());
+            // Created is when the object was first saved, so every version has the same
+            newVersion.setCreated(existingVersion.getCreated());
             newVersion.setChanged(defaultValidFrom);
             validityUpdater.terminateVersion(existingVersion, newVersionValidFrom.minusMillis(MILLIS_BETWEEN_VERSIONS));
             entityInVersionRepository.save(existingVersion);

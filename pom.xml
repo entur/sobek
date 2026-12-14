@@ -45,12 +45,12 @@
 
     <properties>
         <java.version>25</java.version>
-        <spring-cloud-gcp.version>8.3.1</spring-cloud-gcp.version>
+        <spring-cloud-gcp.version>8.4.0</spring-cloud-gcp.version>
         <geotools.version>35.2</geotools.version>
         <graphql-java.version>25.0</graphql-java.version>
         <graphql-java-extended-scalars.version>24.1</graphql-java-extended-scalars.version>
         <netex-java-model.version>3.0.0</netex-java-model.version>
-        <entur.helpers.version>7.4.0</entur.helpers.version>
+        <entur.helpers.version>7.5.0</entur.helpers.version>
         <jts-core.version>1.20.0</jts-core.version>
         <groovy-all.version>4.0.28</groovy-all.version>
         <rest-assured.version>6.3.0</rest-assured.version>

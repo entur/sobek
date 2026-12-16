@@ -33,6 +33,7 @@ public class VehicleType extends VehicleType_VersionStructure {
             if (vtExisting.getKeyValues() != null && !vtExisting.getKeyValues().isEmpty()) {
                 mergeKeyValues(vtExisting);
             }
+            removeEnvironmentalKeyValues();
         }
     }
 }

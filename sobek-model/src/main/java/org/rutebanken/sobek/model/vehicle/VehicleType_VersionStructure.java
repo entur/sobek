@@ -34,6 +34,11 @@ public class VehicleType_VersionStructure extends TransportType_VersionStructure
     @Transient
     private VehicleTypeRefStructure includedIn;
 
+    /** The environmental properties are columns, not key values. Removes any that has been given as key values. */
+    public void removeEnvironmentalKeyValues() {
+        org.rutebanken.sobek.model.CustomKeyValueTypes.ENVIRONMENTAL_KEYS.forEach(this::removeKeyValue);
+    }
+
     private BigDecimal formDragCoefficient;
     private BigDecimal rollResistanceCoefficient;
     private BigDecimal maximumEngineEffectKW;

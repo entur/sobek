@@ -59,6 +59,8 @@ public class VehicleTypeInputBinder {
         } catch (BindException e) {
             throw new ValidationException("Invalid vehicle type input: " + e.getMessage(), e);
         }
+        // The environmental properties have fields of their own: they are not saved as key values as well
+        bound.removeEnvironmentalKeyValues();
         if (bound instanceof Train train) {
             train.setComponents(trainComponents(rawList(raw, "trainComponents")));
         } else if (bound instanceof CompoundTrain compoundTrain) {

@@ -58,6 +58,57 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
     }
 
     @Test
+    void testImportDoesNotKeepEnvironmentalPropertiesAsKeyValues() {
+        VehicleType netex = new VehicleType().withId("NMR:VehicleType:1").withVersion("1");
+        netex.withKeyList(new KeyListStructure().withKeyValue(
+                new KeyValueStructure().withKey("FormDragCoefficient").withValue("0.4"),
+                new KeyValueStructure().withKey("RollResistanceCoefficient").withValue("0.01"),
+                new KeyValueStructure().withKey("MaximumEngineEffectKW").withValue("250"),
+                new KeyValueStructure().withKey("HybridCategory").withValue("chargeable"),
+                new KeyValueStructure().withKey("colour").withValue("red")));
+
+        var sobek = mapToSobek(netex);
+
+        assertEquals(BigDecimal.valueOf(0.4), sobek.getFormDragCoefficient());
+        assertEquals(HybridCategoryEnumeration.CHARGEABLE, sobek.getHybridCategory());
+        assertEquals(java.util.List.of("colour"), sobek.getKeyValues().stream().map(org.rutebanken.sobek.model.KeyValue::getKey).toList());
+    }
+
+    @Test
+    void testExportHasEnvironmentalKeysOnceEvenWithStaleKeyValues() {
+        var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
+        sobek.setNetexId("NMR:VehicleType:1");
+        sobek.setFormDragCoefficient(BigDecimal.valueOf(0.4));
+        sobek.setHybridCategory(HybridCategoryEnumeration.CHARGEABLE);
+        // Stale key values, as saved before they were columns
+        sobek.addKeyValue("FormDragCoefficient", "0.3");
+        sobek.addKeyValue("RollResistanceCoefficient", "0.01");
+        sobek.addKeyValue("colour", "red");
+
+        VehicleType netex = mapToNetex(sobek);
+
+        var keys = netex.getKeyList().getKeyValue().stream().map(KeyValueStructure::getKey).toList();
+        assertEquals(1, keys.stream().filter("FormDragCoefficient"::equals).count());
+        assertEquals(1, keys.stream().filter("HybridCategory"::equals).count());
+        assertFalse(keys.contains("RollResistanceCoefficient"), "A key value is not exported when the column is empty");
+        assertTrue(keys.contains("colour"));
+        assertEquals("0.4", netex.getKeyList().getKeyValue().stream()
+                .filter(kv -> "FormDragCoefficient".equals(kv.getKey())).findFirst().orElseThrow().getValue());
+    }
+
+    @Test
+    void testImportExportRoundTripKeepsEnvironmentalKeysOnce() {
+        VehicleType netex = new VehicleType().withId("NMR:VehicleType:1").withVersion("1");
+        netex.withKeyList(new KeyListStructure().withKeyValue(
+                new KeyValueStructure().withKey("MaximumEngineEffectKW").withValue("250")));
+
+        VehicleType exported = mapToNetex(mapToSobek(netex));
+
+        assertEquals(1, exported.getKeyList().getKeyValue().stream()
+                .filter(kv -> "MaximumEngineEffectKW".equals(kv.getKey())).count());
+    }
+
+    @Test
     void testExportDoesNotWriteKindAsKeyValue() {
         var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
         sobek.setNetexId("CVT:VehicleType:1");

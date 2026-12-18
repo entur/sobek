@@ -287,7 +287,13 @@ public interface VehicleTypeMapper {
         if (target != null) {
             context.getDataManagedObjectStructureMapper().afterMappingToSobek(source, target, context);
             for (var property : VehicleTypeCustomProperties.ALL) {
-                KeyValuesHelper.SetFromKeyValues(property.key(), source.getKeyList(), java.util.function.Function.identity(), value -> property.fromKeyValue().accept(target, value));
+                KeyValuesHelper.SetFromKeyValues(property.key(), source.getKeyList(), java.util.function.Function.identity(), value -> {
+                    try {
+                        property.fromKeyValue().accept(target, value);
+                    } catch (RuntimeException e) {
+                        throw new org.rutebanken.sobek.netex.mapping.NetexMappingException("The key value " + property.key() + " of vehicle type " + source.getId() + " is not valid: '" + value + "'", e);
+                    }
+                });
             }
             // NeTEx has no field for the kind (and a KeyValue would break the schema's uniqueness constraint on
             // key/value pairs), so it is expressed by the codespace of the id: CVT is contractual, anything else physical.

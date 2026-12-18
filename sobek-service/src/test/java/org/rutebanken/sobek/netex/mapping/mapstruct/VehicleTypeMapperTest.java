@@ -210,11 +210,13 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
     void testImportOfInvalidCustomPropertyValueFails() {
         VehicleType unknownBusClass = new VehicleType().withId("NMR:VehicleType:1").withVersion("1")
                 .withKeyList(new KeyListStructure().withKeyValue(new KeyValueStructure().withKey("BusClass").withValue("X")));
-        assertThrows(IllegalArgumentException.class, () -> mapToSobek(unknownBusClass));
+        var busClassError = assertThrows(org.rutebanken.sobek.netex.mapping.NetexMappingException.class, () -> mapToSobek(unknownBusClass));
+        assertTrue(busClassError.getMessage().contains("BusClass") && busClassError.getMessage().contains("'X'"), busClassError.getMessage());
 
         VehicleType badDraft = new VehicleType().withId("NMR:VehicleType:1").withVersion("1")
                 .withKeyList(new KeyListStructure().withKeyValue(new KeyValueStructure().withKey("Draft").withValue("abc")));
-        assertThrows(NumberFormatException.class, () -> mapToSobek(badDraft));
+        var draftError = assertThrows(org.rutebanken.sobek.netex.mapping.NetexMappingException.class, () -> mapToSobek(badDraft));
+        assertTrue(draftError.getMessage().contains("Draft") && draftError.getMessage().contains("'abc'"), draftError.getMessage());
     }
 
     @Test
@@ -425,4 +427,4 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
         assertEquals(BigInteger.valueOf(2), sobekVehicleType.getPassengerCapacity().getWheelchairPlaceCapacity());
     }
 
-}
+}

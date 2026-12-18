@@ -60,7 +60,7 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
     }
 
     @Test
-    void testImportDoesNotKeepCustomPropertiesAsKeyValues() {
+    void testImportReadsCustomPropertiesFromTheKeyList() {
         VehicleType netex = new VehicleType().withId("NMR:VehicleType:1").withVersion("1");
         netex.withKeyList(new KeyListStructure().withKeyValue(
                 new KeyValueStructure().withKey("FormDragCoefficient").withValue("0.4"),
@@ -73,7 +73,6 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
 
         assertEquals(BigDecimal.valueOf(0.4), sobek.getFormDragCoefficient());
         assertEquals(HybridCategoryEnumeration.CHARGEABLE, sobek.getHybridCategory());
-        assertEquals(java.util.List.of("colour"), sobek.getKeyValues().stream().map(org.rutebanken.sobek.model.KeyValue::getKey).toList());
     }
 
     @Test
@@ -210,20 +209,6 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
 
         var keys = netex.getKeyList() == null ? java.util.Map.<String, String>of() : keyValues(netex);
         NEW_KEYS.forEach(key -> assertFalse(keys.containsKey(key), key));
-    }
-
-    @Test
-    void testImportDoesNotKeepNewKeysAsKeyValues() {
-        VehicleType netex = new VehicleType().withId("NMR:VehicleType:1").withVersion("1");
-        var list = new KeyListStructure();
-        NEW_KEYS.forEach(key -> list.withKeyValue(new KeyValueStructure().withKey(key)
-                .withValue(switch (key) { case "ShipClass" -> "Class C"; case "BusClass" -> "1"; default -> "5"; })));
-        list.withKeyValue(new KeyValueStructure().withKey("colour").withValue("red"));
-        netex.withKeyList(list);
-
-        var sobek = mapToSobek(netex);
-
-        assertEquals(java.util.List.of("colour"), sobek.getKeyValues().stream().map(org.rutebanken.sobek.model.KeyValue::getKey).toList());
     }
 
     @Test

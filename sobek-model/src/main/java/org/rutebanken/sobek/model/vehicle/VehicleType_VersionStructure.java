@@ -34,9 +34,10 @@ public class VehicleType_VersionStructure extends TransportType_VersionStructure
     @Transient
     private VehicleTypeRefStructure includedIn;
 
-    /** The custom properties are columns, not key values. Removes any that has been given as key values. */
-    public void removeCustomPropertyKeyValues() {
-        org.rutebanken.sobek.model.CustomKeyValueTypes.CUSTOM_PROPERTY_KEYS.forEach(this::removeKeyValue);
+    /** The custom properties are columns, not key values. */
+    @Override
+    public boolean isManagedKeyValue(String key) {
+        return VehicleTypeCustomProperties.keys().contains(key);
     }
 
     private BigDecimal formDragCoefficient;

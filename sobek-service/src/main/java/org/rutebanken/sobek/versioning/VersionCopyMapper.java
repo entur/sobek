@@ -116,9 +116,6 @@ public interface VersionCopyMapper {
     default void copyKeyValues(DataManagedObjectStructure source, @MappingTarget DataManagedObjectStructure target) {
         target.clearKeyValues();
         source.getKeyValues().forEach(keyValue -> target.addKeyValue(keyValue.getKey(), keyValue.getValue()));
-        if (target instanceof org.rutebanken.sobek.model.vehicle.VehicleType_VersionStructure vehicleType) {
-            vehicleType.removeCustomPropertyKeyValues();
-        }
     }
 
     /**

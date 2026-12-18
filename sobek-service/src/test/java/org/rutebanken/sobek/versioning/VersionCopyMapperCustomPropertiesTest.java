@@ -19,7 +19,7 @@ class VersionCopyMapperCustomPropertiesTest {
     private VersionCopyMapper mapper;
 
     @Test
-    void copyKeepsCustomPropertiesAndDropsTheirKeyValues() {
+    void copyKeepsCustomProperties() {
         var source = new VehicleType();
         source.setDraft(new BigDecimal("2.5"));
         source.setShipClass(ShipClassEnumeration.CLASS_D);
@@ -28,7 +28,6 @@ class VersionCopyMapperCustomPropertiesTest {
         source.setBusClass(BusClassEnumeration.CLASS_1);
         source.setMaxAxleLoad(new BigDecimal("11.5"));
         source.setMaxCargoWeight(new BigDecimal("3000"));
-        source.addKeyValue("Draft", "9");
         source.addKeyValue("colour", "red");
 
         VehicleType copy = mapper.copy(source);
@@ -40,7 +39,6 @@ class VersionCopyMapperCustomPropertiesTest {
         assertEquals(BusClassEnumeration.CLASS_1, copy.getBusClass());
         assertEquals(new BigDecimal("11.5"), copy.getMaxAxleLoad());
         assertEquals(new BigDecimal("3000"), copy.getMaxCargoWeight());
-        assertTrue(copy.getKeyValues().stream().noneMatch(kv -> "Draft".equals(kv.getKey())));
         assertTrue(copy.getKeyValues().stream().anyMatch(kv -> "colour".equals(kv.getKey())));
     }
 }

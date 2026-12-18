@@ -8,7 +8,7 @@ Add seven properties to VehicleType. They are native in Sobek's model and GraphQ
 ## Goals
 - Seven new native properties, mapped to NeTEx key values.
 - One registry of custom properties (NeTEx key, getter, setter, converter) that drives import, export and the "never stored as key values" cleanup.
-- Rename ENVIRONMENTAL_KEYS to CUSTOM_PROPERTY_KEYS and removeEnvironmentalKeyValues() to removeCustomPropertyKeyValues(), including comments and tests.
+- Rename "environmental" to "custom" in names, comments and tests. The generic mappers know nothing of vehicle types: DataManagedObjectStructure has the hooks isManagedKeyValue(key) and removeManagedKeyValues(), which VehicleType_VersionStructure overrides from the registry. DefaultMergingVersionedSaverService calls removeManagedKeyValues() on every new version, so no mapper, binder or merge has to.
 
 ## Non-goals
 - No change to the GraphQL names, columns or NeTEx keys of the existing four properties.

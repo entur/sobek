@@ -33,7 +33,16 @@ public final class VehicleTypeCustomProperties {
             decimal("MaximumEngineEffectKW", VehicleType_VersionStructure::getMaximumEngineEffectKW, VehicleType_VersionStructure::setMaximumEngineEffectKW),
             new Property("HybridCategory",
                     vt -> vt.getHybridCategory() == null ? null : vt.getHybridCategory().value(),
-                    (vt, v) -> vt.setHybridCategory(v == null ? null : HybridCategoryEnumeration.fromValue(v)))
+                    (vt, v) -> vt.setHybridCategory(v == null ? null : HybridCategoryEnumeration.fromValue(v))),
+            decimal("Draft", VehicleType_VersionStructure::getDraft, VehicleType_VersionStructure::setDraft),
+            new Property("NavigationAreaClass", VehicleType_VersionStructure::getNavigationAreaClass, VehicleType_VersionStructure::setNavigationAreaClass),
+            integer("TruckCapacity", VehicleType_VersionStructure::getTruckCapacity, VehicleType_VersionStructure::setTruckCapacity),
+            integer("SmallVehicleCapacity", VehicleType_VersionStructure::getSmallVehicleCapacity, VehicleType_VersionStructure::setSmallVehicleCapacity),
+            new Property("BusClass",
+                    vt -> vt.getBusClass() == null ? null : vt.getBusClass().value(),
+                    (vt, v) -> vt.setBusClass(v == null ? null : BusClassEnumeration.fromValue(v))),
+            decimal("MaxAxleLoad", VehicleType_VersionStructure::getMaxAxleLoad, VehicleType_VersionStructure::setMaxAxleLoad),
+            decimal("MaxCargoWeight", VehicleType_VersionStructure::getMaxCargoWeight, VehicleType_VersionStructure::setMaxCargoWeight)
     );
 
     private static final Set<String> KEYS = ALL.stream().map(Property::key).collect(Collectors.toUnmodifiableSet());
@@ -44,6 +53,12 @@ public final class VehicleTypeCustomProperties {
     /** The NeTEx keys of all custom properties. */
     public static Set<String> keys() {
         return KEYS;
+    }
+
+    private static Property integer(String key, Function<VehicleType_VersionStructure, Integer> getter, BiConsumer<VehicleType_VersionStructure, Integer> setter) {
+        return new Property(key,
+                vt -> getter.apply(vt) == null ? null : String.valueOf(getter.apply(vt)),
+                (vt, v) -> setter.accept(vt, v == null ? null : Integer.valueOf(v)));
     }
 
     private static Property decimal(String key, Function<VehicleType_VersionStructure, BigDecimal> getter, BiConsumer<VehicleType_VersionStructure, BigDecimal> setter) {

@@ -2,6 +2,7 @@ package org.rutebanken.sobek.netex.mapping.mapstruct;
 
 import org.junit.jupiter.api.Test;
 import org.entur.netex2.model.*;
+import org.rutebanken.sobek.model.vehicle.BusClassEnumeration;
 import org.rutebanken.sobek.model.vehicle.HybridCategoryEnumeration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -118,6 +119,114 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
 
         assertEquals("100", netex.getKeyList().getKeyValue().stream()
                 .filter(kv -> "MaximumEngineEffectKW".equals(kv.getKey())).findFirst().orElseThrow().getValue());
+    }
+
+    private static java.util.Map<String, String> keyValues(VehicleType netex) {
+        var map = new java.util.LinkedHashMap<String, String>();
+        netex.getKeyList().getKeyValue().forEach(kv -> assertNull(map.put(kv.getKey(), kv.getValue()), "Key twice: " + kv.getKey()));
+        return map;
+    }
+
+    private static final java.util.List<String> NEW_KEYS = java.util.List.of(
+            "Draft", "NavigationAreaClass", "TruckCapacity", "SmallVehicleCapacity", "BusClass", "MaxAxleLoad", "MaxCargoWeight");
+
+    @Test
+    void testCustomPropertiesRoundTrip() {
+        var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
+        sobek.setNetexId("NMR:VehicleType:1");
+        sobek.setDraft(new BigDecimal("2.5"));
+        sobek.setNavigationAreaClass("C");
+        sobek.setTruckCapacity(12);
+        sobek.setSmallVehicleCapacity(40);
+        sobek.setBusClass(BusClassEnumeration.CLASS_2);
+        sobek.setMaxAxleLoad(new BigDecimal("11.5"));
+        sobek.setMaxCargoWeight(new BigDecimal("3000"));
+
+        VehicleType netex = mapToNetex(sobek);
+
+        var keys = keyValues(netex);
+        assertEquals("2.5", keys.get("Draft"));
+        assertEquals("C", keys.get("NavigationAreaClass"));
+        assertEquals("12", keys.get("TruckCapacity"));
+        assertEquals("40", keys.get("SmallVehicleCapacity"));
+        assertEquals("2", keys.get("BusClass"));
+        assertEquals("11.5", keys.get("MaxAxleLoad"));
+        assertEquals("3000", keys.get("MaxCargoWeight"));
+
+        var back = mapToSobek(netex);
+        assertEquals(new BigDecimal("2.5"), back.getDraft());
+        assertEquals("C", back.getNavigationAreaClass());
+        assertEquals(12, back.getTruckCapacity());
+        assertEquals(40, back.getSmallVehicleCapacity());
+        assertEquals(BusClassEnumeration.CLASS_2, back.getBusClass());
+        assertEquals(new BigDecimal("11.5"), back.getMaxAxleLoad());
+        assertEquals(new BigDecimal("3000"), back.getMaxCargoWeight());
+    }
+
+    @Test
+    void testBusClassValuesRoundTrip() {
+        var expected = java.util.Map.of(
+                BusClassEnumeration.CLASS_A, "A", BusClassEnumeration.CLASS_B, "B", BusClassEnumeration.CLASS_1, "1",
+                BusClassEnumeration.CLASS_2, "2", BusClassEnumeration.CLASS_3, "3");
+        assertEquals(5, BusClassEnumeration.values().length);
+        expected.forEach((busClass, netexValue) -> {
+            var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
+            sobek.setNetexId("NMR:VehicleType:1");
+            sobek.setBusClass(busClass);
+
+            VehicleType netex = mapToNetex(sobek);
+
+            assertEquals(netexValue, keyValues(netex).get("BusClass"));
+            assertEquals(busClass, mapToSobek(netex).getBusClass());
+        });
+    }
+
+    @Test
+    void testExportWithoutCustomPropertiesHasNoCustomKeys() {
+        var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
+        sobek.setNetexId("NMR:VehicleType:1");
+
+        VehicleType netex = mapToNetex(sobek);
+
+        var keys = netex.getKeyList() == null ? java.util.Map.<String, String>of() : keyValues(netex);
+        NEW_KEYS.forEach(key -> assertFalse(keys.containsKey(key), key));
+    }
+
+    @Test
+    void testImportDoesNotKeepNewKeysAsKeyValues() {
+        VehicleType netex = new VehicleType().withId("NMR:VehicleType:1").withVersion("1");
+        var list = new KeyListStructure();
+        NEW_KEYS.forEach(key -> list.withKeyValue(new KeyValueStructure().withKey(key)
+                .withValue(switch (key) { case "NavigationAreaClass" -> "C"; case "BusClass" -> "1"; default -> "5"; })));
+        list.withKeyValue(new KeyValueStructure().withKey("colour").withValue("red"));
+        netex.withKeyList(list);
+
+        var sobek = mapToSobek(netex);
+
+        assertEquals(java.util.List.of("colour"), sobek.getKeyValues().stream().map(org.rutebanken.sobek.model.KeyValue::getKey).toList());
+    }
+
+    @Test
+    void testImportOfInvalidCustomPropertyValueFails() {
+        VehicleType unknownBusClass = new VehicleType().withId("NMR:VehicleType:1").withVersion("1")
+                .withKeyList(new KeyListStructure().withKeyValue(new KeyValueStructure().withKey("BusClass").withValue("X")));
+        assertThrows(IllegalArgumentException.class, () -> mapToSobek(unknownBusClass));
+
+        VehicleType badDraft = new VehicleType().withId("NMR:VehicleType:1").withVersion("1")
+                .withKeyList(new KeyListStructure().withKeyValue(new KeyValueStructure().withKey("Draft").withValue("abc")));
+        assertThrows(NumberFormatException.class, () -> mapToSobek(badDraft));
+    }
+
+    @Test
+    void testStaleNewKeyValuesAreNotExportedTwice() {
+        var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
+        sobek.setNetexId("NMR:VehicleType:1");
+        sobek.setDraft(new BigDecimal("2.5"));
+        sobek.addKeyValue("Draft", "9");
+
+        VehicleType netex = mapToNetex(sobek);
+
+        assertEquals("2.5", keyValues(netex).get("Draft"));
     }
 
     @Test

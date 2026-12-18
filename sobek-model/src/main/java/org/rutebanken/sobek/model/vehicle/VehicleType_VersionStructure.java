@@ -44,6 +44,14 @@ public class VehicleType_VersionStructure extends TransportType_VersionStructure
     private BigDecimal maximumEngineEffectKW;
     @Enumerated(EnumType.STRING)
     private HybridCategoryEnumeration hybridCategory;
+    private BigDecimal draft;
+    private String navigationAreaClass;
+    private Integer truckCapacity;
+    private Integer smallVehicleCapacity;
+    @Enumerated(EnumType.STRING)
+    private BusClassEnumeration busClass;
+    private BigDecimal maxAxleLoad;
+    private BigDecimal maxCargoWeight;
 
     /**
      * What NeTEx keeps in a vehicle model: a vehicle type has at most one, and it is stored with the type. The model

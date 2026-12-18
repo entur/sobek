@@ -119,10 +119,10 @@ public interface DataManagedObjectStructureMapper {
             }
         }
 
-        // The environmental properties of a vehicle type are columns, read from the key list by the vehicle type mapper.
+        // The custom properties of a vehicle type are columns, read from the key list by the vehicle type mapper.
         // They are not kept as key values as well: the export would then have them twice.
         if (sobekEntity instanceof org.rutebanken.sobek.model.vehicle.VehicleType_VersionStructure vehicleType) {
-            vehicleType.removeEnvironmentalKeyValues();
+            vehicleType.removeCustomPropertyKeyValues();
         }
 
         if(netexEntity.getId() == null) {
@@ -150,10 +150,10 @@ public interface DataManagedObjectStructureMapper {
     ) {
         var keyValues = sobekEntity.getKeyValues();
         if (sobekEntity instanceof org.rutebanken.sobek.model.vehicle.VehicleType_VersionStructure && keyValues != null) {
-            // The environmental properties are exported from their columns (see the vehicle type mapper). A stale
+            // The custom properties are exported from their columns (see the vehicle type mapper). A stale
             // key value of the same key would give the key twice, which the NeTEx schema does not accept.
             keyValues = keyValues.stream()
-                    .filter(kv -> !org.rutebanken.sobek.model.CustomKeyValueTypes.ENVIRONMENTAL_KEYS.contains(kv.getKey()))
+                    .filter(kv -> !org.rutebanken.sobek.model.CustomKeyValueTypes.CUSTOM_PROPERTY_KEYS.contains(kv.getKey()))
                     .toList();
         }
         var keyList = context.getKeyListStructureMapper().mapToNetex(keyValues, context);

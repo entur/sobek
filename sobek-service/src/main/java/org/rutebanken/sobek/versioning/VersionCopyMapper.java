@@ -117,7 +117,7 @@ public interface VersionCopyMapper {
         target.clearKeyValues();
         source.getKeyValues().forEach(keyValue -> target.addKeyValue(keyValue.getKey(), keyValue.getValue()));
         if (target instanceof org.rutebanken.sobek.model.vehicle.VehicleType_VersionStructure vehicleType) {
-            vehicleType.removeEnvironmentalKeyValues();
+            vehicleType.removeCustomPropertyKeyValues();
         }
     }
 

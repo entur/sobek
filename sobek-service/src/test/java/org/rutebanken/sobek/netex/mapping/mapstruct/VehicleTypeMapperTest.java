@@ -58,7 +58,7 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
     }
 
     @Test
-    void testImportDoesNotKeepEnvironmentalPropertiesAsKeyValues() {
+    void testImportDoesNotKeepCustomPropertiesAsKeyValues() {
         VehicleType netex = new VehicleType().withId("NMR:VehicleType:1").withVersion("1");
         netex.withKeyList(new KeyListStructure().withKeyValue(
                 new KeyValueStructure().withKey("FormDragCoefficient").withValue("0.4"),
@@ -75,7 +75,7 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
     }
 
     @Test
-    void testExportHasEnvironmentalKeysOnceEvenWithStaleKeyValues() {
+    void testExportHasCustomKeysOnceEvenWithStaleKeyValues() {
         var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
         sobek.setNetexId("NMR:VehicleType:1");
         sobek.setFormDragCoefficient(BigDecimal.valueOf(0.4));
@@ -97,7 +97,7 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
     }
 
     @Test
-    void testImportExportRoundTripKeepsEnvironmentalKeysOnce() {
+    void testImportExportRoundTripKeepsCustomKeysOnce() {
         VehicleType netex = new VehicleType().withId("NMR:VehicleType:1").withVersion("1");
         netex.withKeyList(new KeyListStructure().withKeyValue(
                 new KeyValueStructure().withKey("MaximumEngineEffectKW").withValue("250")));
@@ -106,6 +106,18 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
 
         assertEquals(1, exported.getKeyList().getKeyValue().stream()
                 .filter(kv -> "MaximumEngineEffectKW".equals(kv.getKey())).count());
+    }
+
+    @Test
+    void testExportWritesBigDecimalWithoutExponent() {
+        var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
+        sobek.setNetexId("NMR:VehicleType:1");
+        sobek.setMaximumEngineEffectKW(new BigDecimal("1E+2"));
+
+        VehicleType netex = mapToNetex(sobek);
+
+        assertEquals("100", netex.getKeyList().getKeyValue().stream()
+                .filter(kv -> "MaximumEngineEffectKW".equals(kv.getKey())).findFirst().orElseThrow().getValue());
     }
 
     @Test

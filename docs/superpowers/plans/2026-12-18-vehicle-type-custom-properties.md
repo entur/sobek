@@ -14,7 +14,7 @@
 
 - GraphQL names, columns and NeTEx keys of `formDragCoefficient`, `rollResistanceCoefficient`, `maximumEngineEffectKW`, `hybridCategory` do not change (NeTEx keys `FormDragCoefficient`, `RollResistanceCoefficient`, `MaximumEngineEffectKW`, `HybridCategory`).
 - Applied migrations V9 and V27 are not edited. New migration is `V28__Add_custom_properties_to_vehicle_type.sql`, nullable columns only, no data move.
-- New fields: `draft` BigDecimal / `Draft`; `navigationAreaClass` String / `NavigationAreaClass`; `truckCapacity` Integer / `TruckCapacity`; `smallVehicleCapacity` Integer / `SmallVehicleCapacity`; `busClass` `BusClassEnumeration` / `BusClass`; `maxAxleLoad` BigDecimal / `MaxAxleLoad`; `maxCargoWeight` BigDecimal / `MaxCargoWeight`.
+- New fields: `draft` BigDecimal / `Draft`; `shipClass` `ShipClassEnumeration` / `ShipClass` (CLASS_A..CLASS_D, CLASS_1..CLASS_3 <-> "Class A".."Class D", "Class 1".."Class 3"); `truckCapacity` Integer / `TruckCapacity`; `smallVehicleCapacity` Integer / `SmallVehicleCapacity`; `busClass` `BusClassEnumeration` / `BusClass`; `maxAxleLoad` BigDecimal / `MaxAxleLoad`; `maxCargoWeight` BigDecimal / `MaxCargoWeight`.
 - `BusClass` mapping (Java and GraphQL -> NeTEx value): `CLASS_A`->`A`, `CLASS_B`->`B`, `CLASS_1`->`1`, `CLASS_2`->`2`, `CLASS_3`->`3`.
 - Renames: `CustomKeyValueTypes.ENVIRONMENTAL_KEYS` -> `CUSTOM_PROPERTY_KEYS`; `removeEnvironmentalKeyValues()` -> `removeCustomPropertyKeyValues()`; comments and test names say "custom properties".
 - A key must never appear twice in an export (fails XSD validation).
@@ -62,10 +62,10 @@
 
 **Interfaces:**
 - Consumes: `VehicleTypeCustomProperties.ALL` from Task 1.
-- Produces: getters and setters `getDraft/setDraft` (BigDecimal), `NavigationAreaClass` (String), `TruckCapacity`, `SmallVehicleCapacity` (Integer), `BusClass` (`BusClassEnumeration`), `MaxAxleLoad`, `MaxCargoWeight` (BigDecimal). `BusClassEnumeration` has `value()` and `static fromValue(String)` (throws `IllegalArgumentException(v)` for unknown), same shape as `HybridCategoryEnumeration`.
+- Produces: getters and setters `getDraft/setDraft` (BigDecimal), `ShipClass` (`ShipClassEnumeration`), `TruckCapacity`, `SmallVehicleCapacity` (Integer), `BusClass` (`BusClassEnumeration`), `MaxAxleLoad`, `MaxCargoWeight` (BigDecimal). `BusClassEnumeration` has `value()` and `static fromValue(String)` (throws `IllegalArgumentException(v)` for unknown), same shape as `HybridCategoryEnumeration`.
 
 - [ ] **Step 1: Write failing tests** in `VehicleTypeMapperTest`:
-  - `testCustomPropertiesRoundTrip`: set all seven (draft `2.5`, navigationAreaClass `"C"`, truckCapacity `12`, smallVehicleCapacity `40`, busClass `CLASS_2`, maxAxleLoad `11.5`, maxCargoWeight `3000`), export, assert keys `Draft=2.5`, `NavigationAreaClass=C`, `TruckCapacity=12`, `SmallVehicleCapacity=40`, `BusClass=2`, `MaxAxleLoad=11.5`, `MaxCargoWeight=3000` each once; import that NeTEx back and assert equal fields.
+  - `testCustomPropertiesRoundTrip`: set all seven (draft `2.5`, shipClass `CLASS_C`, truckCapacity `12`, smallVehicleCapacity `40`, busClass `CLASS_2`, maxAxleLoad `11.5`, maxCargoWeight `3000`), export, assert keys `Draft=2.5`, `ShipClass=Class C`, `TruckCapacity=12`, `SmallVehicleCapacity=40`, `BusClass=2`, `MaxAxleLoad=11.5`, `MaxCargoWeight=3000` each once; import that NeTEx back and assert equal fields.
   - `testBusClassValuesRoundTrip` (parameterised over the five enum values, expected NeTEx `A,B,1,2,3`).
   - `testExportWithoutCustomPropertiesHasNoCustomKeys`.
   - `testImportDoesNotKeepNewKeysAsKeyValues`: import key list with all seven keys plus `colour`; `getKeyValues()` keys are `["colour"]`.
@@ -73,7 +73,7 @@
   - `testStaleNewKeyValuesAreNotExportedTwice`: sobek `draft=2.5` plus key value `Draft=9`; export has one `Draft` equal `2.5`.
 - [ ] **Step 2: Run** `mvn -pl sobek-service -am test -Dtest=VehicleTypeMapperTest`. Expected: FAIL (compile error, fields missing).
 - [ ] **Step 3: Add the fields and enum**, then the seven registry entries (keys per Global Constraints).
-- [ ] **Step 4: Write V28** adding to `vehicle_type` only (single-table inheritance; the legacy `train` table that V9 touched is not mapped): `draft DECIMAL`, `navigation_area_class VARCHAR(255)`, `truck_capacity INTEGER`, `small_vehicle_capacity INTEGER`, `bus_class VARCHAR(255)`, `max_axle_load DECIMAL`, `max_cargo_weight DECIMAL`.
+- [ ] **Step 4: Write V28** adding to `vehicle_type` only (single-table inheritance; the legacy `train` table that V9 touched is not mapped): `draft DECIMAL`, `ship_class VARCHAR(255)`, `truck_capacity INTEGER`, `small_vehicle_capacity INTEGER`, `bus_class VARCHAR(255)`, `max_axle_load DECIMAL`, `max_cargo_weight DECIMAL`.
 - [ ] **Step 5: Run** `mvn -pl sobek-service -am test`. Expected: PASS.
 - [ ] **Step 6: Add a version-copy test** in the existing version-copy test class (find with `grep -rl VersionCopyMapper sobek-service/src/test`): copy a vehicle type with all seven set and a stale `Draft` key value; assert the fields are kept and the key value is gone. Run it; expected PASS (MapStruct copies same-named fields).
 - [ ] **Step 7: Commit** `Add custom properties draft, bus class, capacities and weights to vehicle type`.
@@ -88,10 +88,10 @@
 
 **Interfaces:**
 - Consumes: entity setters from Task 2. Spring GraphQL binds input by field name; enum binds by name.
-- Produces: `enum BusClass { CLASS_A CLASS_B CLASS_1 CLASS_2 CLASS_3 }`; `draft: Float`, `navigationAreaClass: String`, `truckCapacity: Int`, `smallVehicleCapacity: Int`, `busClass: BusClass`, `maxAxleLoad: Float`, `maxCargoWeight: Float`.
+- Produces: `enum BusClass { CLASS_A CLASS_B CLASS_1 CLASS_2 CLASS_3 }`; `draft: Float`, `shipClass: ShipClass`, `truckCapacity: Int`, `smallVehicleCapacity: Int`, `busClass: BusClass`, `maxAxleLoad: Float`, `maxCargoWeight: Float`.
 
 - [ ] **Step 1: Write failing tests** in the new class:
-  - `customPropertiesAreWrittenAndReadBack`: create with `draft: 2.5 navigationAreaClass: "C" truckCapacity: 12 smallVehicleCapacity: 40 busClass: CLASS_3 maxAxleLoad: 11.5 maxCargoWeight: 3000`; read all seven back (`2.5f`, `"C"`, `12`, `40`, `"CLASS_3"`, `11.5f`, `3000f`).
+  - `customPropertiesAreWrittenAndReadBack`: create with `draft: 2.5 shipClass: CLASS_C truckCapacity: 12 smallVehicleCapacity: 40 busClass: CLASS_3 maxAxleLoad: 11.5 maxCargoWeight: 3000`; read all seven back (`2.5f`, `"CLASS_C"`, `12`, `40`, `"CLASS_3"`, `11.5f`, `3000f`).
   - `newVersionKeepsOnlyWhatIsGiven`: update with only `draft: 3`; the other six read back null, `draft` is `3f` (versions replace fields, as in `modelFieldsAreWrittenAndReadBack`).
   - `customPropertyKeyValuesInInputAreDropped`: create with `keyValues: [{key: "Draft" values: ["9"]}]` (use the exact `KeyValuesInput` shape from `schema.graphqls`) and `draft: 2.5`; read `keyValues` and assert no `Draft` key.
 - [ ] **Step 2: Run** `mvn -pl sobek-app -am test -Dtest=VehicleTypeCustomPropertiesGraphQLTest`. Expected: FAIL (schema validation error, unknown field).

@@ -4,7 +4,7 @@ ALTER TABLE vehicle_type
     ADD draft DECIMAL;
 
 ALTER TABLE vehicle_type
-    ADD navigation_area_class VARCHAR(255);
+    ADD ship_class VARCHAR(255);
 
 ALTER TABLE vehicle_type
     ADD truck_capacity INTEGER;

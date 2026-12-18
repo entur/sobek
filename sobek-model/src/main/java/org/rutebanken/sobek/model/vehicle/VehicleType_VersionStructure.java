@@ -45,7 +45,8 @@ public class VehicleType_VersionStructure extends TransportType_VersionStructure
     @Enumerated(EnumType.STRING)
     private HybridCategoryEnumeration hybridCategory;
     private BigDecimal draft;
-    private String navigationAreaClass;
+    @Enumerated(EnumType.STRING)
+    private ShipClassEnumeration shipClass;
     private Integer truckCapacity;
     private Integer smallVehicleCapacity;
     @Enumerated(EnumType.STRING)

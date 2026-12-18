@@ -22,7 +22,7 @@ An export where a key appears twice (fails XSD validation), which is what V27 fi
 | GraphQL / Java field | Type | NeTEx key |
 |---|---|---|
 | draft | BigDecimal | Draft |
-| navigationAreaClass | String | NavigationAreaClass |
+| shipClass | ShipClassEnumeration | ShipClass |
 | truckCapacity | Integer | TruckCapacity |
 | smallVehicleCapacity | Integer | SmallVehicleCapacity |
 | busClass | BusClassEnumeration | BusClass |
@@ -41,7 +41,7 @@ BusClass values (Java and GraphQL -> NeTEx): CLASS_A -> A, CLASS_B -> B, CLASS_1
 
 ## Calls made by Claude
 - Capacities are Integer, weights and draft are BigDecimal.
-- navigationAreaClass is a free string, no enum.
+- shipClass was first a free string, then changed to an enum: CLASS_A..CLASS_D, CLASS_1..CLASS_3 <-> NeTEx "Class A".."Class D", "Class 1".."Class 3".
 - Enum identifiers are upper-snake, like the existing enums.
 
 ## Tests

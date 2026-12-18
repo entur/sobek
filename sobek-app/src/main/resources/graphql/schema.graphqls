@@ -114,6 +114,16 @@ enum BusClass {
     CLASS_3
 }
 
+enum ShipClass {
+    CLASS_A
+    CLASS_B
+    CLASS_C
+    CLASS_D
+    CLASS_1
+    CLASS_2
+    CLASS_3
+}
+
 enum HybridCategory {
     CHARGEABLE
     NONCHARGEABLE
@@ -510,7 +520,8 @@ type VehicleType {
     selfPropelled: Boolean
     hybridCategory: HybridCategory
     draft: Float
-    navigationAreaClass: String
+    "CLASS_A, CLASS_B, CLASS_C, CLASS_D, CLASS_1, CLASS_2 and CLASS_3 are Class A to Class D and Class 1 to Class 3 in NeTEx"
+    shipClass: ShipClass
     truckCapacity: Int
     smallVehicleCapacity: Int
     "CLASS_A, CLASS_B, CLASS_1, CLASS_2 and CLASS_3 are A, B, 1, 2 and 3 in NeTEx"
@@ -566,7 +577,8 @@ input VehicleTypeInput {
     selfPropelled: Boolean
     hybridCategory: HybridCategory
     draft: Float
-    navigationAreaClass: String
+    "CLASS_A, CLASS_B, CLASS_C, CLASS_D, CLASS_1, CLASS_2 and CLASS_3 are Class A to Class D and Class 1 to Class 3 in NeTEx"
+    shipClass: ShipClass
     truckCapacity: Int
     smallVehicleCapacity: Int
     "CLASS_A, CLASS_B, CLASS_1, CLASS_2 and CLASS_3 are A, B, 1, 2 and 3 in NeTEx"

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.entur.netex2.model.*;
 import org.rutebanken.sobek.model.vehicle.BusClassEnumeration;
 import org.rutebanken.sobek.model.vehicle.HybridCategoryEnumeration;
+import org.rutebanken.sobek.model.vehicle.ShipClassEnumeration;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
@@ -128,14 +129,14 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
     }
 
     private static final java.util.List<String> NEW_KEYS = java.util.List.of(
-            "Draft", "NavigationAreaClass", "TruckCapacity", "SmallVehicleCapacity", "BusClass", "MaxAxleLoad", "MaxCargoWeight");
+            "Draft", "ShipClass", "TruckCapacity", "SmallVehicleCapacity", "BusClass", "MaxAxleLoad", "MaxCargoWeight");
 
     @Test
     void testCustomPropertiesRoundTrip() {
         var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
         sobek.setNetexId("NMR:VehicleType:1");
         sobek.setDraft(new BigDecimal("2.5"));
-        sobek.setNavigationAreaClass("C");
+        sobek.setShipClass(ShipClassEnumeration.CLASS_C);
         sobek.setTruckCapacity(12);
         sobek.setSmallVehicleCapacity(40);
         sobek.setBusClass(BusClassEnumeration.CLASS_2);
@@ -146,7 +147,7 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
 
         var keys = keyValues(netex);
         assertEquals("2.5", keys.get("Draft"));
-        assertEquals("C", keys.get("NavigationAreaClass"));
+        assertEquals("Class C", keys.get("ShipClass"));
         assertEquals("12", keys.get("TruckCapacity"));
         assertEquals("40", keys.get("SmallVehicleCapacity"));
         assertEquals("2", keys.get("BusClass"));
@@ -155,7 +156,7 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
 
         var back = mapToSobek(netex);
         assertEquals(new BigDecimal("2.5"), back.getDraft());
-        assertEquals("C", back.getNavigationAreaClass());
+        assertEquals(ShipClassEnumeration.CLASS_C, back.getShipClass());
         assertEquals(12, back.getTruckCapacity());
         assertEquals(40, back.getSmallVehicleCapacity());
         assertEquals(BusClassEnumeration.CLASS_2, back.getBusClass());
@@ -182,6 +183,25 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
     }
 
     @Test
+    void testShipClassValuesRoundTrip() {
+        var expected = java.util.Map.of(
+                ShipClassEnumeration.CLASS_A, "Class A", ShipClassEnumeration.CLASS_B, "Class B", ShipClassEnumeration.CLASS_C, "Class C",
+                ShipClassEnumeration.CLASS_D, "Class D", ShipClassEnumeration.CLASS_1, "Class 1", ShipClassEnumeration.CLASS_2, "Class 2",
+                ShipClassEnumeration.CLASS_3, "Class 3");
+        assertEquals(7, ShipClassEnumeration.values().length);
+        expected.forEach((shipClass, netexValue) -> {
+            var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
+            sobek.setNetexId("NMR:VehicleType:1");
+            sobek.setShipClass(shipClass);
+
+            VehicleType netex = mapToNetex(sobek);
+
+            assertEquals(netexValue, keyValues(netex).get("ShipClass"));
+            assertEquals(shipClass, mapToSobek(netex).getShipClass());
+        });
+    }
+
+    @Test
     void testExportWithoutCustomPropertiesHasNoCustomKeys() {
         var sobek = new org.rutebanken.sobek.model.vehicle.VehicleType();
         sobek.setNetexId("NMR:VehicleType:1");
@@ -197,7 +217,7 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
         VehicleType netex = new VehicleType().withId("NMR:VehicleType:1").withVersion("1");
         var list = new KeyListStructure();
         NEW_KEYS.forEach(key -> list.withKeyValue(new KeyValueStructure().withKey(key)
-                .withValue(switch (key) { case "NavigationAreaClass" -> "C"; case "BusClass" -> "1"; default -> "5"; })));
+                .withValue(switch (key) { case "ShipClass" -> "Class C"; case "BusClass" -> "1"; default -> "5"; })));
         list.withKeyValue(new KeyValueStructure().withKey("colour").withValue("red"));
         netex.withKeyList(list);
 
@@ -212,6 +232,11 @@ public class VehicleTypeMapperTest extends DataManagedObjectStructureMapperTestB
                 .withKeyList(new KeyListStructure().withKeyValue(new KeyValueStructure().withKey("BusClass").withValue("X")));
         var busClassError = assertThrows(org.rutebanken.sobek.netex.mapping.NetexMappingException.class, () -> mapToSobek(unknownBusClass));
         assertTrue(busClassError.getMessage().contains("BusClass") && busClassError.getMessage().contains("'X'"), busClassError.getMessage());
+
+        VehicleType unknownShipClass = new VehicleType().withId("NMR:VehicleType:1").withVersion("1")
+                .withKeyList(new KeyListStructure().withKeyValue(new KeyValueStructure().withKey("ShipClass").withValue("Class X")));
+        var shipClassError = assertThrows(org.rutebanken.sobek.netex.mapping.NetexMappingException.class, () -> mapToSobek(unknownShipClass));
+        assertTrue(shipClassError.getMessage().contains("ShipClass") && shipClassError.getMessage().contains("'Class X'"), shipClassError.getMessage());
 
         VehicleType badDraft = new VehicleType().withId("NMR:VehicleType:1").withVersion("1")
                 .withKeyList(new KeyListStructure().withKeyValue(new KeyValueStructure().withKey("Draft").withValue("abc")));

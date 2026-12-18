@@ -35,13 +35,13 @@ class VehicleTypeCustomPropertiesGraphQLTest {
     @Test
     @DisplayName("The custom properties are written to a vehicle type and read back")
     void customPropertiesAreWrittenAndReadBack() {
-        String id = createVehicleType("draft: 2.5 navigationAreaClass: \"C\" truckCapacity: 12 smallVehicleCapacity: 40 "
+        String id = createVehicleType("draft: 2.5 shipClass: CLASS_C truckCapacity: 12 smallVehicleCapacity: 40 "
                 + "busClass: CLASS_3 maxAxleLoad: 11.5 maxCargoWeight: 3000");
 
         read(id)
                 .body("errors", nullValue())
                 .body("data.vehicleTypes.content[0].draft", equalTo(2.5f))
-                .body("data.vehicleTypes.content[0].navigationAreaClass", equalTo("C"))
+                .body("data.vehicleTypes.content[0].shipClass", equalTo("CLASS_C"))
                 .body("data.vehicleTypes.content[0].truckCapacity", equalTo(12))
                 .body("data.vehicleTypes.content[0].smallVehicleCapacity", equalTo(40))
                 .body("data.vehicleTypes.content[0].busClass", equalTo("CLASS_3"))
@@ -52,7 +52,7 @@ class VehicleTypeCustomPropertiesGraphQLTest {
     @Test
     @DisplayName("A new version has only what it is given: what is left out is removed")
     void newVersionKeepsOnlyWhatIsGiven() {
-        String id = createVehicleType("draft: 2.5 navigationAreaClass: \"C\" truckCapacity: 12 busClass: CLASS_A");
+        String id = createVehicleType("draft: 2.5 shipClass: CLASS_C truckCapacity: 12 busClass: CLASS_A");
 
         graphql("mutation { createOrUpdateVehicleType(input: { netexId: \"" + id + "\" name: { value: \"Custom test\" lang: \"en\" } transportMode: BUS "
                 + "draft: 3 dataOwnerRef: \"AKT\" }) }")
@@ -60,7 +60,7 @@ class VehicleTypeCustomPropertiesGraphQLTest {
 
         read(id)
                 .body("data.vehicleTypes.content[0].draft", equalTo(3f))
-                .body("data.vehicleTypes.content[0].navigationAreaClass", nullValue())
+                .body("data.vehicleTypes.content[0].shipClass", nullValue())
                 .body("data.vehicleTypes.content[0].truckCapacity", nullValue())
                 .body("data.vehicleTypes.content[0].smallVehicleCapacity", nullValue())
                 .body("data.vehicleTypes.content[0].busClass", nullValue())
@@ -103,7 +103,7 @@ class VehicleTypeCustomPropertiesGraphQLTest {
 
     private ValidatableResponse read(String netexId) {
         return graphql("{ vehicleTypes(filter: { netexIds: [\"" + netexId + "\"] dataOwnerRef: \"AKT\" vehicleTypeKind: PHYSICAL }) "
-                + "{ content { draft navigationAreaClass truckCapacity smallVehicleCapacity busClass maxAxleLoad maxCargoWeight } } }");
+                + "{ content { draft shipClass truckCapacity smallVehicleCapacity busClass maxAxleLoad maxCargoWeight } } }");
     }
 
     private ValidatableResponse graphql(String query) {

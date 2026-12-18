@@ -130,6 +130,12 @@ public class DefaultMergingVersionedSaverService {
             newVersion.mergeWithExistingVersion(existingVersion);
         }
 
+        // What the object keeps in fields of its own is not saved as key values as well (not even those that the
+        // previous version had): an export would then have the key twice, which the NeTEx schema does not accept.
+        if(newVersion instanceof DataManagedObjectStructure) {
+            ((DataManagedObjectStructure) newVersion).removeManagedKeyValues();
+        }
+
         logger.info("Object {}, version {} changed by user {}", newVersion.getNetexId(), newVersion.getVersion(), usernameForAuthenticatedUser);
 
         // Objects owned by this one are saved with it and have no saver of their own, so they get their ids here.

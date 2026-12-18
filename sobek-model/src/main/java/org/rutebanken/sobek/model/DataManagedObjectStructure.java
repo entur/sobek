@@ -82,6 +82,19 @@ public abstract class DataManagedObjectStructure
         this.keyValues.clear();
     }
 
+    /**
+     * True for a key that the object keeps in a field of its own. Such a key must not be a key value as well: an
+     * export would then have the key twice, which the NeTEx schema does not accept. None by default.
+     */
+    public boolean isManagedKeyValue(String key) {
+        return false;
+    }
+
+    /** Removes the key values that the object keeps in fields of its own. */
+    public void removeManagedKeyValues() {
+        this.keyValues.removeIf(kv -> isManagedKeyValue(kv.getKey()));
+    }
+
     public String getVersionComment() {
         return versionComment;
     }

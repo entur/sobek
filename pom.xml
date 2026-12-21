@@ -6,7 +6,7 @@
     <parent>
         <groupId>org.entur.ror</groupId>
         <artifactId>superpom</artifactId>
-        <version>7.7.0</version>
+        <version>7.7.1</version>
     </parent>
     <groupId>org.rutebanken.sobek</groupId>
     <artifactId>sobek-parent</artifactId>
@@ -46,11 +46,11 @@
     <properties>
         <java.version>25</java.version>
         <spring-cloud-gcp.version>8.3.1</spring-cloud-gcp.version>
-        <geotools.version>35.2</geotools.version>
+        <geotools.version>35.3</geotools.version>
         <graphql-java.version>25.0</graphql-java.version>
         <graphql-java-extended-scalars.version>24.1</graphql-java-extended-scalars.version>
         <netex-java-model.version>3.0.0</netex-java-model.version>
-        <entur.helpers.version>7.4.0</entur.helpers.version>
+        <entur.helpers.version>7.5.1</entur.helpers.version>
         <jts-core.version>1.20.0</jts-core.version>
         <groovy-all.version>4.0.28</groovy-all.version>
         <rest-assured.version>6.3.0</rest-assured.version>
@@ -62,7 +62,7 @@
         <prettier-java.version>2.1.0</prettier-java.version>
         <prettier-maven-plugin.version>0.22</prettier-maven-plugin.version>
         <plugin.prettier.goal>write</plugin.prettier.goal>
-        <flyway.version>13.13.0</flyway.version>
+        <flyway.version>13.15.0</flyway.version>
     </properties>
 
     <repositories>

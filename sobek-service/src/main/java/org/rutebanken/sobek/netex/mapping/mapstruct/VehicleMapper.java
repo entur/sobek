@@ -8,7 +8,10 @@ import org.mapstruct.MappingTarget;
 import org.entur.netex2.model.*;
 import org.rutebanken.sobek.netex.id.VehicleModelId;
 import org.rutebanken.sobek.netex.mapping.config.SobekMapperConfig;
+import org.rutebanken.sobek.model.vehicle.VehicleCustomProperties;
+import org.rutebanken.sobek.netex.mapping.NetexMappingException;
 import org.rutebanken.sobek.netex.mapping.context.MappingContext;
+import org.rutebanken.sobek.netex.util.KeyValuesHelper;
 
 import java.util.List;
 
@@ -104,6 +107,16 @@ public interface VehicleMapper {
             }
         }
 
+        for (var property : VehicleCustomProperties.ALL) {
+            KeyValuesHelper.SetFromKeyValues(property.key(), source.getKeyList(), java.util.function.Function.identity(), value -> {
+                try {
+                    property.fromKeyValue().accept(target, value);
+                } catch (RuntimeException e) {
+                    throw new NetexMappingException("The key value " + property.key() + " of vehicle " + source.getId() + " is not valid: '" + value + "'", e);
+                }
+            });
+        }
+
         context.getOwnedEntityMapper().updateSobekFromNetex(target, context);
     }
 
@@ -117,6 +130,10 @@ public interface VehicleMapper {
             @MappingTarget Vehicle target,
             @Context MappingContext context
     ) {
+        for (var property : VehicleCustomProperties.ALL) {
+            KeyValuesHelper.SetToKeyValues(target, property.key(), property.toKeyValue().apply(source));
+        }
+
         // Handle TransportType -> TransportTypeRef wrapping
         if (source.getTransportType() != null && source.getTransportType().getNetexId() != null) {
             // Create reference from actual entity

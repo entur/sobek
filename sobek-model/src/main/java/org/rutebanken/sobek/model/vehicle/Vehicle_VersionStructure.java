@@ -57,6 +57,17 @@ public class Vehicle_VersionStructure extends DataManagedObjectStructure impleme
 
     private String dataOwnerRef;
 
+    // Custom properties: native here, key values in NeTEx (see VehicleCustomProperties)
+    @Enumerated(EnumType.STRING)
+    private LifecycleStatusEnumeration lifecycleStatus;
+    private String mmsi;
+    private String phone;
+
+    @Override
+    public boolean isManagedKeyValue(String key) {
+        return VehicleCustomProperties.keys().contains(key);
+    }
+
     @Override
     public String getDataOwnerRef() {
         return dataOwnerRef;

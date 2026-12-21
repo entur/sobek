@@ -357,6 +357,12 @@ type Vehicle {
     created: DateTime
     changed: DateTime
     changedBy: String
+    "The lifecycle status of the vehicle. A key value in NeTEx"
+    lifecycleStatus: LifecycleStatus
+    "The Maritime Mobile Service Identity of a ship. A key value in NeTEx"
+    mmsi: String
+    "A phone number of the vehicle. A key value in NeTEx"
+    phone: String
 }
 
 input VehicleInput {
@@ -369,7 +375,19 @@ input VehicleInput {
     chassisNumber: String
     buildDate: Date
     registrationDate: Date
+    "The lifecycle status of the vehicle. A key value in NeTEx"
+    lifecycleStatus: LifecycleStatus
+    "The Maritime Mobile Service Identity of a ship. A key value in NeTEx"
+    mmsi: String
+    "A phone number of the vehicle. A key value in NeTEx"
+    phone: String
     dataOwnerRef: String!
+}
+
+enum LifecycleStatus {
+    ACTIVE
+    INACTIVE
+    DESTROYED
 }
 
 type VehiclePage {

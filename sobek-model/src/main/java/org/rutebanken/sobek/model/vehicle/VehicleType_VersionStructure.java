@@ -34,12 +34,6 @@ public class VehicleType_VersionStructure extends TransportType_VersionStructure
     @Transient
     private VehicleTypeRefStructure includedIn;
 
-    /** The custom properties are columns, not key values. */
-    @Override
-    public boolean isManagedKeyValue(String key) {
-        return VehicleTypeCustomProperties.keys().contains(key);
-    }
-
     private BigDecimal formDragCoefficient;
     private BigDecimal rollResistanceCoefficient;
     private BigDecimal maximumEngineEffectKW;
@@ -82,6 +76,12 @@ public class VehicleType_VersionStructure extends TransportType_VersionStructure
     /** True if the type has anything of what NeTEx keeps in a vehicle model. */
     public boolean hasVehicleModelData() {
         return manufacturer != null || range != null || fullCharge != null;
+    }
+
+    /** The custom properties are columns, not key values. */
+    @Override
+    public boolean isManagedKeyValue(String key) {
+        return VehicleTypeCustomProperties.keys().contains(key);
     }
 
 }

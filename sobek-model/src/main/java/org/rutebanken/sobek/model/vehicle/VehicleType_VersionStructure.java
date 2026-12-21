@@ -34,16 +34,20 @@ public class VehicleType_VersionStructure extends TransportType_VersionStructure
     @Transient
     private VehicleTypeRefStructure includedIn;
 
-    /** The environmental properties are columns, not key values. Removes any that has been given as key values. */
-    public void removeEnvironmentalKeyValues() {
-        org.rutebanken.sobek.model.CustomKeyValueTypes.ENVIRONMENTAL_KEYS.forEach(this::removeKeyValue);
-    }
-
     private BigDecimal formDragCoefficient;
     private BigDecimal rollResistanceCoefficient;
     private BigDecimal maximumEngineEffectKW;
     @Enumerated(EnumType.STRING)
     private HybridCategoryEnumeration hybridCategory;
+    private BigDecimal draft;
+    @Enumerated(EnumType.STRING)
+    private ShipClassEnumeration shipClass;
+    private Integer truckCapacity;
+    private Integer smallVehicleCapacity;
+    @Enumerated(EnumType.STRING)
+    private BusClassEnumeration busClass;
+    private BigDecimal maxAxleLoad;
+    private BigDecimal maxCargoWeight;
 
     /**
      * What NeTEx keeps in a vehicle model: a vehicle type has at most one, and it is stored with the type. The model
@@ -72,6 +76,12 @@ public class VehicleType_VersionStructure extends TransportType_VersionStructure
     /** True if the type has anything of what NeTEx keeps in a vehicle model. */
     public boolean hasVehicleModelData() {
         return manufacturer != null || range != null || fullCharge != null;
+    }
+
+    /** The custom properties are columns, not key values. */
+    @Override
+    public boolean isManagedKeyValue(String key) {
+        return VehicleTypeCustomProperties.keys().contains(key);
     }
 
 }

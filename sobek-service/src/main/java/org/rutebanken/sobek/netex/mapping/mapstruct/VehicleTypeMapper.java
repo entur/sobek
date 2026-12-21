@@ -10,7 +10,7 @@ import org.entur.netex2.model.VehicleModelRefStructure;
 import org.entur.netex2.model.VehicleType;
 import org.entur.netex2.model.VehicleType_VersionStructure;
 import org.rutebanken.sobek.model.vehicle.DeckPlan;
-import org.rutebanken.sobek.model.vehicle.HybridCategoryEnumeration;
+import org.rutebanken.sobek.model.vehicle.VehicleTypeCustomProperties;
 import org.rutebanken.sobek.model.vehicle.VehicleTypeKindEnumeration;
 import org.rutebanken.sobek.netex.id.ValidPrefixList;
 import org.rutebanken.sobek.netex.id.VehicleModelId;
@@ -18,7 +18,6 @@ import org.rutebanken.sobek.netex.mapping.config.SobekMapperConfig;
 import org.rutebanken.sobek.netex.mapping.context.MappingContext;
 import org.rutebanken.sobek.netex.util.KeyValuesHelper;
 
-import java.math.BigDecimal;
 
 
 /**
@@ -287,10 +286,15 @@ public interface VehicleTypeMapper {
     ) {
         if (target != null) {
             context.getDataManagedObjectStructureMapper().afterMappingToSobek(source, target, context);
-            KeyValuesHelper.SetFromKeyValues("FormDragCoefficient", source.getKeyList(), BigDecimal::new, target::setFormDragCoefficient);
-            KeyValuesHelper.SetFromKeyValues("RollResistanceCoefficient", source.getKeyList(), BigDecimal::new, target::setRollResistanceCoefficient);
-            KeyValuesHelper.SetFromKeyValues("MaximumEngineEffectKW", source.getKeyList(), BigDecimal::new, target::setMaximumEngineEffectKW);
-            KeyValuesHelper.SetFromKeyValues("HybridCategory", source.getKeyList(), HybridCategoryEnumeration::fromValue, target::setHybridCategory);
+            for (var property : VehicleTypeCustomProperties.ALL) {
+                KeyValuesHelper.SetFromKeyValues(property.key(), source.getKeyList(), java.util.function.Function.identity(), value -> {
+                    try {
+                        property.fromKeyValue().accept(target, value);
+                    } catch (RuntimeException e) {
+                        throw new org.rutebanken.sobek.netex.mapping.NetexMappingException("The key value " + property.key() + " of vehicle type " + source.getId() + " is not valid: '" + value + "'", e);
+                    }
+                });
+            }
             // NeTEx has no field for the kind (and a KeyValue would break the schema's uniqueness constraint on
             // key/value pairs), so it is expressed by the codespace of the id: CVT is contractual, anything else physical.
             target.setVehicleTypeKind(kindFromNetexId(source.getId()));
@@ -334,10 +338,9 @@ public interface VehicleTypeMapper {
             MappingContext context
     ) {
         if(target != null) {
-            KeyValuesHelper.SetToKeyValues(target, "FormDragCoefficient", source.getFormDragCoefficient() == null ? null : String.valueOf(source.getFormDragCoefficient()));
-            KeyValuesHelper.SetToKeyValues(target, "RollResistanceCoefficient", source.getRollResistanceCoefficient() == null ? null : String.valueOf(source.getRollResistanceCoefficient()));
-            KeyValuesHelper.SetToKeyValues(target, "MaximumEngineEffectKW", source.getMaximumEngineEffectKW() == null ? null : String.valueOf(source.getMaximumEngineEffectKW()));
-            KeyValuesHelper.SetToKeyValues(target, "HybridCategory", source.getHybridCategory() == null ? null : source.getHybridCategory().value());
+            for (var property : VehicleTypeCustomProperties.ALL) {
+                KeyValuesHelper.SetToKeyValues(target, property.key(), property.toKeyValue().apply(source));
+            }
         }
 
         // Handle DeckPlanRef creation from entity or transient reference

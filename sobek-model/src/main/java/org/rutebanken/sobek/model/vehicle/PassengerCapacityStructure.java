@@ -23,5 +23,10 @@ public class PassengerCapacityStructure extends DataManagedObjectStructure {
     private BigInteger wheelchairPlaceCapacity;
     private BigInteger pramPlaceCapacity;
     private BigInteger bicycleRackCapacity;
+    private BigInteger maximumCapacity;
 
+    @Override
+    public boolean isManagedKeyValue(String key) {
+        return PassengerCapacityCustomProperties.keys().contains(key);
+    }
 }

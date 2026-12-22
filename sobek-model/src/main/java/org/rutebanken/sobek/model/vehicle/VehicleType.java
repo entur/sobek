@@ -28,6 +28,14 @@ public class VehicleType extends VehicleType_VersionStructure {
     private List<Vehicle> vehicles;
 
     @Override
+    public void removeManagedKeyValues() {
+        super.removeManagedKeyValues();
+        if (passengerCapacity != null) {
+            passengerCapacity.removeManagedKeyValues();
+        }
+    }
+
+    @Override
     public void mergeWithExistingVersion(EntityInVersionStructure existingVersion) {
         if(existingVersion instanceof VehicleType vtExisting) {
             if (vtExisting.getKeyValues() != null && !vtExisting.getKeyValues().isEmpty()) {

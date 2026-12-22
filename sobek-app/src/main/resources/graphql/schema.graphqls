@@ -274,6 +274,7 @@ type PassengerCapacity {
     wheelchairPlaceCapacity: Int
     pramPlaceCapacity: Int
     bicycleRackCapacity: Int
+    maximumCapacity: Int
 }
 input PassengerCapacityInput {
     fareClass: FareClass
@@ -285,6 +286,7 @@ input PassengerCapacityInput {
     wheelchairPlaceCapacity: Int
     pramPlaceCapacity: Int
     bicycleRackCapacity: Int
+    maximumCapacity: Int
 }
 
 # DeckPlan type

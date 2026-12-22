@@ -13,7 +13,8 @@ Approved by the user in conversation on 2026-12-22. Same pattern as `2026-12-21-
 ## Design
 - `PassengerCapacityStructure` gets `maximumCapacity`, next to `bicycleRackCapacity`.
 - `PassengerCapacityCustomProperties.ALL` registry (key, to key value, from key value), next to `VehicleCustomProperties`.
-- `PassengerCapacityStructure` overrides `isManagedKeyValue`; the saver (`removeManagedKeyValues`) and the export filter then need no change.
+- `PassengerCapacityStructure` overrides `isManagedKeyValue`; the export filter then needs no change.
+- The saver calls `removeManagedKeyValues()` on the saved `VehicleType` only, and a `PassengerCapacity` is a nested entity (cascade), so it would keep an imported `MaximumCapacity` key value. `VehicleType` therefore overrides `removeManagedKeyValues()` to also call it on its `passengerCapacity` (found while planning; the Vehicle pattern did not need this).
 - `PassengerCapacityMapper` (an interface) gets `default` `@AfterMapping` methods that loop over the registry on import and export. An invalid value gives a `NetexMappingException` naming the key and the passenger capacity.
 - GraphQL: `maximumCapacity: Int` on `PassengerCapacity` and `PassengerCapacityInput`.
 - Migration V30: one nullable column on `passenger_capacity`. No data move: the key does not exist as a key value.

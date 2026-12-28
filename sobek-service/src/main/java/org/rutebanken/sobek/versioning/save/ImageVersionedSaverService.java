@@ -8,6 +8,7 @@ import org.rutebanken.sobek.repository.ImageTypeRepository;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.Objects;
 
 @Component
 public class ImageVersionedSaverService {
@@ -31,12 +32,19 @@ public class ImageVersionedSaverService {
      */
     public Image saveNewVersion(Image newVersion) {
         validate(newVersion);
+        if (newVersion.getNetexId() != null) {
+            Image existing = imageRepository.findFirstByNetexIdOrderByVersionDesc(newVersion.getNetexId());
+            if (existing != null) {
+                verifyIdentityUnchanged(existing, newVersion);
+            }
+        }
         imageRepository.findCurrent(newVersion.getImageTypeRef(), newVersion.getDataOwnerRef())
                 .ifPresent(existing -> newVersion.setNetexId(existing.getNetexId()));
         return defaultVersionedSaverService.saveNewVersion(newVersion, imageRepository);
     }
 
     public Image saveNewVersion(Image existingVersion, Image newVersion, Instant defaultValidFrom) {
+        verifyIdentityUnchanged(existingVersion, newVersion);
         // A copy of an image that was valid when it was saved, as when it is deactivated
         return defaultVersionedSaverService.saveNewVersion(existingVersion, newVersion, defaultValidFrom, imageRepository);
     }
@@ -48,6 +56,17 @@ public class ImageVersionedSaverService {
         svgValidator.validate(image.getSvg());
         if (image.getImageTypeRef() == null || imageTypeRepository.findCurrentByCode(image.getImageTypeRef()).isEmpty()) {
             throw new ValidationException("There is no active image type with the code " + image.getImageTypeRef());
+        }
+    }
+
+    /**
+     * The image type and the data owner are what identifies an image, so they are fixed for a NeTEx id.
+     */
+    private static void verifyIdentityUnchanged(Image existing, Image newVersion) {
+        if (!Objects.equals(existing.getImageTypeRef(), newVersion.getImageTypeRef())
+                || !Objects.equals(existing.getDataOwnerRef(), newVersion.getDataOwnerRef())) {
+            throw new ValidationException("The image " + existing.getNetexId() + " is of the image type " + existing.getImageTypeRef()
+                    + " and owned by " + existing.getDataOwnerRef() + ". The image type and the data owner cannot be changed");
         }
     }
 }

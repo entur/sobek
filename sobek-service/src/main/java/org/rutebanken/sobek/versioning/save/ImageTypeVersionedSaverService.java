@@ -23,15 +23,12 @@ public class ImageTypeVersionedSaverService {
 
     public ImageType saveNewVersion(ImageType newVersion) {
         validateCode(newVersion);
-        if (newVersion.getNetexId() == null) {
-            if (imageTypeRepository.findCurrentByCode(newVersion.getCode()).isPresent()) {
-                throw new ValidationException("An image type with the code " + newVersion.getCode() + " already exists");
-            }
-        } else {
-            ImageType existing = imageTypeRepository.findFirstByNetexIdOrderByVersionDesc(newVersion.getNetexId());
-            if (existing != null) {
-                verifyCodeUnchanged(existing, newVersion);
-            }
+        ImageType existing = newVersion.getNetexId() == null ? null
+                : imageTypeRepository.findFirstByNetexIdOrderByVersionDesc(newVersion.getNetexId());
+        if (existing != null) {
+            verifyCodeUnchanged(existing, newVersion);
+        } else if (imageTypeRepository.findCurrentByCode(newVersion.getCode()).isPresent()) {
+            throw new ValidationException("An image type with the code " + newVersion.getCode() + " already exists");
         }
         return defaultVersionedSaverService.saveNewVersion(newVersion, imageTypeRepository);
     }

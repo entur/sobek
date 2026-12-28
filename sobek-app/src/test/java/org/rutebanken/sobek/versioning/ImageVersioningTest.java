@@ -237,4 +237,39 @@ class ImageVersioningTest {
         assertThat(current.getVersion()).isEqualTo(2);
         assertThat(current.getKeyValues()).extracting(kv -> kv.getKey()).containsExactly("origin");
     }
+
+    @Test
+    @DisplayName("The image type and the owner of an image cannot be changed by giving its id")
+    void identityOfImageCannotBeChanged() {
+        imageTypeSaver.saveNewVersion(newType("SEAT"));
+        imageTypeSaver.saveNewVersion(newType("TOILET"));
+        Image image = imageSaver.saveNewVersion(newImage("SEAT", "SHARED", SVG));
+
+        Image otherType = newImage("TOILET", "SHARED", SVG);
+        otherType.setNetexId(image.getNetexId());
+        assertThatThrownBy(() -> imageSaver.saveNewVersion(otherType)).isInstanceOf(ValidationException.class);
+
+        Image otherOwner = newImage("SEAT", "AKT", SVG);
+        otherOwner.setNetexId(image.getNetexId());
+        assertThatThrownBy(() -> imageSaver.saveNewVersion(otherOwner)).isInstanceOf(ValidationException.class);
+
+        Image same = newImage("SEAT", "SHARED", OTHER_SVG);
+        same.setNetexId(image.getNetexId());
+        Image saved = imageSaver.saveNewVersion(same);
+        assertThat(saved.getNetexId()).isEqualTo(image.getNetexId());
+        assertThat(saved.getVersion()).isEqualTo(2);
+        assertThat(imageRepository.findCurrent("SEAT", "SHARED").orElseThrow().getSvg()).isEqualTo(OTHER_SVG);
+        assertThat(imageRepository.findFirstByNetexIdOrderByVersionDesc(image.getNetexId()).getImageTypeRef()).isEqualTo("SEAT");
+    }
+
+    @Test
+    @DisplayName("A duplicate code is a validation error also when the new image type has an id that does not exist")
+    void duplicateCodeWithUnknownIdIsRejected() {
+        imageTypeSaver.saveNewVersion(newType("SEAT"));
+        ImageType duplicate = newType("SEAT");
+        duplicate.setNetexId("NOG:ImageType:99999");
+
+        assertThatThrownBy(() -> imageTypeSaver.saveNewVersion(duplicate))
+                .isInstanceOf(ValidationException.class).hasMessageContaining("already exists");
+    }
 }

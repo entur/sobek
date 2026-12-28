@@ -477,7 +477,7 @@ input ImageInput {
     imageTypeRef: String!
     "An organisation, or SHARED for the image that every organisation can use. Only an administrator can save a SHARED image."
     dataOwnerRef: String!
-    "A safe SVG document"
+    "A static SVG document. Clients should render the SVG through an <img> element with a data or blob URL and never inline it into the page."
     svg: String!
     keyValues: [KeyValuesInput!]
 }
@@ -508,6 +508,7 @@ type Image {
     netexId: String!
     imageTypeRef: String!
     dataOwnerRef: String!
+    "Clients should render the SVG through an <img> element with a data or blob URL and never inline it into the page."
     svg: String!
     keyValues: [KeyValues!]
     version: String

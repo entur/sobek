@@ -61,7 +61,7 @@ erDiagram
 ```
 
 - **`IMAGE_TYPE`** is shared by all organisations. It is identified by a user-defined `code` (not a NeTEx id) and has a description.
-- **`IMAGE`** holds one SVG, stored as text and validated on save. It is keyed by `imageTypeRef` and `dataOwnerRef`. `dataOwnerRef` `SHARED` is the shared set of images, and an organisation can override a shared image by saving its own image for the same image type. The image in use is the organisation's own if it exists, otherwise the shared one.
+- **`IMAGE`** holds one SVG, stored as text and validated on save. It is keyed by `imageTypeRef` and `dataOwnerRef`. `dataOwnerRef` `SHARED` is the shared set of images, and an organisation can override a shared image by saving its own image for the same image type. The image in use is the organisation's own if it exists, otherwise the shared one. Clients should render the SVG through an `<img>` element with a data or blob URL and never inline it into the page.
 - Both are versioned like the other entities.
 
 ## Simplifications

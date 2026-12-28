@@ -3,6 +3,7 @@ package org.rutebanken.sobek.versioning.save;
 import jakarta.validation.ValidationException;
 import org.rutebanken.sobek.image.SvgValidator;
 import org.rutebanken.sobek.model.image.Image;
+import org.rutebanken.sobek.model.image.ImageType;
 import org.rutebanken.sobek.repository.ImageRepository;
 import org.rutebanken.sobek.repository.ImageTypeRepository;
 import org.springframework.stereotype.Component;
@@ -54,8 +55,16 @@ public class ImageVersionedSaverService {
             throw new ValidationException("An image must have a data owner: an organisation, or " + Image.SHARED + " for the shared images");
         }
         svgValidator.validate(image.getSvg());
-        if (image.getImageTypeRef() == null || imageTypeRepository.findCurrentByCode(image.getImageTypeRef()).isEmpty()) {
+        ImageType imageType = image.getImageTypeRef() == null ? null
+                : imageTypeRepository.findCurrentByCode(image.getImageTypeRef()).orElse(null);
+        if (imageType == null) {
             throw new ValidationException("There is no active image type with the code " + image.getImageTypeRef());
+        }
+        // Still active, but the image would be left with a dead image type when the date passes
+        Instant endDate = imageType.getValidBetween().getToDate();
+        if (endDate != null) {
+            throw new ValidationException("The image type " + imageType.getCode() + " is deactivated from " + endDate
+                    + ", so images of it cannot be saved");
         }
     }
 

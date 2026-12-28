@@ -27,16 +27,27 @@ public class ImageTypeVersionedSaverService {
                 : imageTypeRepository.findFirstByNetexIdOrderByVersionDesc(newVersion.getNetexId());
         if (existing != null) {
             verifyCodeUnchanged(existing, newVersion);
-        } else if (imageTypeRepository.findCurrentByCode(newVersion.getCode()).isPresent()) {
-            throw new ValidationException("An image type with the code " + newVersion.getCode() + " already exists");
         }
+        verifyCodeNotUsedByAnother(newVersion);
         return defaultVersionedSaverService.saveNewVersion(newVersion, imageTypeRepository);
     }
 
     public ImageType saveNewVersion(ImageType existingVersion, ImageType newVersion, Instant defaultValidFrom) {
         validateCode(newVersion);
         verifyCodeUnchanged(existingVersion, newVersion);
+        verifyCodeNotUsedByAnother(newVersion);
         return defaultVersionedSaverService.saveNewVersion(existingVersion, newVersion, defaultValidFrom, imageTypeRepository);
+    }
+
+    /**
+     * Also for a new version of an existing image type: it may have been deactivated, and its code taken by a new one.
+     */
+    private void verifyCodeNotUsedByAnother(ImageType newVersion) {
+        imageTypeRepository.findCurrentByCode(newVersion.getCode())
+                .filter(current -> !current.getNetexId().equals(newVersion.getNetexId()))
+                .ifPresent(current -> {
+                    throw new ValidationException("An image type with the code " + newVersion.getCode() + " already exists");
+                });
     }
 
     private static void validateCode(ImageType imageType) {

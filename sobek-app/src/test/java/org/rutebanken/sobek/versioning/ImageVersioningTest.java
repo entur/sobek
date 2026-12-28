@@ -6,6 +6,7 @@ import static org.mockito.Mockito.doNothing;
 
 import jakarta.validation.ValidationException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -271,5 +272,44 @@ class ImageVersioningTest {
 
         assertThatThrownBy(() -> imageTypeSaver.saveNewVersion(duplicate))
                 .isInstanceOf(ValidationException.class).hasMessageContaining("already exists");
+    }
+
+    @Test
+    @DisplayName("An image of an image type that is to end at a later date is rejected, with the date in the message")
+    void imageTypeScheduledToEndIsRejected() {
+        ImageType type = imageTypeSaver.saveNewVersion(newType("SEAT"));
+        Instant end = Instant.now().plus(10, ChronoUnit.DAYS).truncatedTo(ChronoUnit.SECONDS);
+        imageTypeDeactivator.deactivateImageType(type.getNetexId(), 1L, end);
+        assertThat(imageTypeRepository.findCurrentByCode("SEAT")).isPresent();
+
+        assertThatThrownBy(() -> imageSaver.saveNewVersion(newImage("SEAT", Image.SHARED, SVG)))
+                .isInstanceOf(ValidationException.class).hasMessageContaining("SEAT").hasMessageContaining(end.toString());
+        assertThat(imageRepository.findCurrent("SEAT", Image.SHARED)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("An image type with a current image cannot be set to end at a later date either")
+    void imageTypeInUseCannotBeScheduledToEnd() {
+        ImageType type = imageTypeSaver.saveNewVersion(newType("SEAT"));
+        imageSaver.saveNewVersion(newImage("SEAT", Image.SHARED, SVG));
+
+        assertThatThrownBy(() -> imageTypeDeactivator.deactivateImageType(type.getNetexId(), 1L, Instant.now().plus(10, ChronoUnit.DAYS)))
+                .isInstanceOf(ValidationException.class).hasMessageContaining("in use");
+        assertThat(imageTypeRepository.findCurrentByCode("SEAT").orElseThrow().getValidBetween().getToDate()).isNull();
+    }
+
+    @Test
+    @DisplayName("A deactivated image type cannot be saved again by its id when another one has taken over the code")
+    void deactivatedImageTypeCannotTakeBackItsCode() {
+        ImageType first = imageTypeSaver.saveNewVersion(newType("SEAT"));
+        imageTypeDeactivator.deactivateImageType(first.getNetexId(), 1L, Instant.now());
+        ImageType second = imageTypeSaver.saveNewVersion(newType("SEAT"));
+        assertThat(second.getNetexId()).isNotEqualTo(first.getNetexId());
+
+        ImageType again = newType("SEAT");
+        again.setNetexId(first.getNetexId());
+        assertThatThrownBy(() -> imageTypeSaver.saveNewVersion(again))
+                .isInstanceOf(ValidationException.class).hasMessageContaining("already exists");
+        assertThat(imageTypeRepository.findCurrentByCode("SEAT").orElseThrow().getNetexId()).isEqualTo(second.getNetexId());
     }
 }

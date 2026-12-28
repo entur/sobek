@@ -49,13 +49,18 @@ public class VehicleTypeInputBinder {
     }
 
     public VehicleType bind(DataFetchingEnvironment env) {
-        Map<String, Object> raw = env.getArgument(INPUT);
+        return bind(env, INPUT);
+    }
+
+    /** Binds the argument with the given name, for mutations that take the vehicle type next to other arguments. */
+    public VehicleType bind(DataFetchingEnvironment env, String argumentName) {
+        Map<String, Object> raw = env.getArgument(argumentName);
         VehicleTypeSubtype subtype = raw.get("subtype") == null ? VehicleTypeSubtype.VEHICLE_TYPE : VehicleTypeSubtype.valueOf(raw.get("subtype").toString());
         rejectFieldsOfOtherSubtypes(raw, subtype);
 
         VehicleType bound;
         try {
-            bound = (VehicleType) argumentBinder.bind(env, INPUT, ResolvableType.forClass(subtype.entityClass()));
+            bound = (VehicleType) argumentBinder.bind(env, argumentName, ResolvableType.forClass(subtype.entityClass()));
         } catch (BindException e) {
             throw new ValidationException("Invalid vehicle type input: " + e.getMessage(), e);
         }

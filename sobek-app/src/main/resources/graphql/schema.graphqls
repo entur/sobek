@@ -710,6 +710,12 @@ type Query {
     codeValues(filter: CodeValuesFilter!, page: Int = 0, size: Int = 20): CodeValuePage!
 }
 
+"The ids of what saveVehicleTypeWithVehicles saved. The vehicles are in the order of the input."
+type VehicleTypeWithVehiclesResult {
+    vehicleTypeNetexId: String!
+    vehicleNetexIds: [String!]!
+}
+
 type Mutation {
     createOrUpdateVehicle(input: VehicleInput!): String
     createOrUpdateFleet(input: FleetInput!): String
@@ -722,6 +728,8 @@ type Mutation {
     "Stops sharing a fleet with everyone and/or with organisations, in one new version of the fleet. Organisations it is not shared with are left out. Returns the id of the fleet."
     unshareFleet(input: FleetSharingInput!): String
     createOrUpdateVehicleType(input: VehicleTypeInput!): String
+    "Saves a vehicle type and vehicles connected to it in one operation: if anything is refused, nothing is saved. The vehicle type is created or updated as by createOrUpdateVehicleType. The vehicles are created or updated as by createOrUpdateVehicle, and are connected to the vehicle type (they must not name another transport type, and must have the data owner of the vehicle type). Vehicles that are connected to the vehicle type already, and not given here, stay connected. removeVehicles are ids of vehicles on the vehicle type that are detached from it: they get a new version without a transport type."
+    saveVehicleTypeWithVehicles(vehicleType: VehicleTypeInput!, vehicles: [VehicleInput!], removeVehicles: [String!]): VehicleTypeWithVehiclesResult
     createOrUpdateDeckPlan(input: DeckPlanInput!): String
     "Administrators only. Creates an image type, or makes a new version of the one with the same code or id. Returns the id."
     createOrUpdateImageType(input: ImageTypeInput!): String

@@ -75,6 +75,13 @@ public class SvgValidator {
         if ("style".equals(name)) {
             checkCss(element.getTextContent());
         }
+        if ("set".equals(name) || "animate".equals(name)) {
+            String target = element.getAttribute("attributeName");
+            String local = target.substring(target.indexOf(':') + 1).trim();
+            if ("href".equalsIgnoreCase(local)) {
+                throw new ValidationException("SVG must not animate href attributes");
+            }
+        }
 
         NamedNodeMap attributes = element.getAttributes();
         for (int i = 0; i < attributes.getLength(); i++) {
@@ -105,7 +112,15 @@ public class SvgValidator {
     }
 
     private void checkCss(String css) {
+        if (css.indexOf('\\') >= 0) {
+            throw new ValidationException("SVG styles must not contain CSS escapes");
+        }
         String lower = css.toLowerCase(Locale.ROOT);
+        for (String forbidden : new String[] {"image-set(", "src(", "expression("}) {
+            if (lower.contains(forbidden)) {
+                throw new ValidationException("SVG styles must not use " + forbidden + ")");
+            }
+        }
         if (lower.contains("@import")) {
             throw new ValidationException("SVG styles must not use @import");
         }

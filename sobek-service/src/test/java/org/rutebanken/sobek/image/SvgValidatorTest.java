@@ -169,4 +169,39 @@ class SvgValidatorTest {
     void rejectsStyleAttributeExternalUrl() {
         assertRejected("<svg xmlns=\"http://www.w3.org/2000/svg\"><circle style=\"fill:url(http://a/b)\"/></svg>");
     }
+
+    @Test
+    void rejectsEscapedUrlInStyleElement() {
+        assertRejected("<svg xmlns=\"http://www.w3.org/2000/svg\"><style>.a{fill:u\\72l(http://evil/x)}</style></svg>");
+    }
+
+    @Test
+    void rejectsEscapedImportInStyleElement() {
+        assertRejected("<svg xmlns=\"http://www.w3.org/2000/svg\"><style>@\\69mport \"http://evil/x.css\";</style></svg>");
+    }
+
+    @Test
+    void rejectsEscapeInStyleAttribute() {
+        assertRejected("<svg xmlns=\"http://www.w3.org/2000/svg\"><circle style=\"fill:u\\72l(http://evil/x)\"/></svg>");
+    }
+
+    @Test
+    void rejectsImageSetInStyle() {
+        assertRejected("<svg xmlns=\"http://www.w3.org/2000/svg\"><circle style=\"background:IMAGE-SET(x 1x)\"/></svg>");
+    }
+
+    @Test
+    void rejectsSetAnimatingHref() {
+        assertRejected("<a xmlns=\"http://www.w3.org/2000/svg\"><set attributeName=\"href\" to=\"javascript:alert(1)\"/><text>x</text></a>".replace("<a ", "<svg ").replace("</a>", "</svg>"));
+    }
+
+    @Test
+    void rejectsAnimateAnimatingXlinkHref() {
+        assertRejected("<svg xmlns=\"http://www.w3.org/2000/svg\"><a><animate attributeName=\" xlink:HREF \" values=\"javascript:alert(1)\"/></a></svg>");
+    }
+
+    @Test
+    void acceptsHarmlessAnimate() {
+        assertAccepted("<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"1\"><animate attributeName=\"opacity\" from=\"0\" to=\"1\" dur=\"1s\"/></circle></svg>");
+    }
 }

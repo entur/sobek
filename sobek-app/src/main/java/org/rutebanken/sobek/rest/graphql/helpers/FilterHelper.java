@@ -88,6 +88,16 @@ public class FilterHelper {
         return (String)filter.get(FILTER_NAME);
     }
 
+    public static String getImageTypeRefFromFilter(Map<String, Object> filter) {
+        if(filter == null) { return null; }
+        return (String)filter.get("imageTypeRef");
+    }
+
+    public static String getCodeFromFilter(Map<String, Object> filter) {
+        if(filter == null) { return null; }
+        return (String)filter.get("code");
+    }
+
     public static String getValueTypeFromFilter(Map<String, Object> filter) {
         if(filter == null) { return null; }
         return (String)filter.get(FILTER_VALUE_TYPE);

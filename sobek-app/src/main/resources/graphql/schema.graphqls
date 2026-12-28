@@ -218,6 +218,21 @@ input FleetFilter {
     dataOwnerRef: String!
 }
 
+input ImageTypeFilter {
+    netexIds: [String!]
+    "Exactly this code"
+    code: String
+    "A part of the name, in any case"
+    name: String
+}
+
+input ImageFilter {
+    netexIds: [String!]
+    imageTypeRef: String
+    "An organisation, or SHARED for the images that every organisation can use"
+    dataOwnerRef: String!
+}
+
 input OrganisationsFilter {
     netexIds: [String!]
     name: String
@@ -447,6 +462,47 @@ input FleetInput {
     dataOwnerRef: String!
 }
 
+# ImageType: a kind of image, such as a seat or a toilet. Shared between all organisations.
+type ImageType {
+    netexId: String!
+    "What an image refers to as its imageTypeRef. Chosen by the user, fixed after creation."
+    code: String!
+    name: MultilingualString
+    description: MultilingualString
+    keyValues: [KeyValues!]
+    version: String
+    created: DateTime
+    changed: DateTime
+    changedBy: String
+}
+
+type ImageTypePage {
+    content: [ImageType!]!
+    totalElements: Int!
+    page: Int!
+    size: Int!
+}
+
+# Image: an SVG of an image type. The images of data owner SHARED are used by all organisations that have no image of their own.
+type Image {
+    netexId: String!
+    imageTypeRef: String!
+    dataOwnerRef: String!
+    svg: String!
+    keyValues: [KeyValues!]
+    version: String
+    created: DateTime
+    changed: DateTime
+    changedBy: String
+}
+
+type ImagePage {
+    content: [Image!]!
+    totalElements: Int!
+    page: Int!
+    size: Int!
+}
+
 type FleetPage {
     content: [Fleet!]!
     totalElements: Int!
@@ -622,6 +678,12 @@ type Query {
     vehicles(filter: VehicleFilter, page: Int = 0, size: Int = 20): VehiclePage!
     fleets(filter: FleetFilter, page: Int = 0, size: Int = 20): FleetPage!
     vehicleTypes(filter: VehicleTypeFilter, page: Int = 0, size: Int = 20): VehicleTypePage!
+    "The image types, shared between all organisations"
+    imageTypes(filter: ImageTypeFilter, page: Int = 0, size: Int = 20): ImageTypePage!
+    "The images of a data owner (SHARED for the shared ones)"
+    images(filter: ImageFilter, page: Int = 0, size: Int = 20): ImagePage!
+    "The image an organisation uses for an image type: its own if it has one, else the shared one, else null"
+    usedImage(imageTypeRef: String!, dataOwnerRef: String!): Image
     deckPlans(filter: DeckPlanFilter, page: Int = 0, size: Int = 20): DeckPlanPage!
     organisations(filter: OrganisationsFilter, page: Int = 0, size: Int = 20): OrganisationPage!
     codeValues(filter: CodeValuesFilter!, page: Int = 0, size: Int = 20): CodeValuePage!

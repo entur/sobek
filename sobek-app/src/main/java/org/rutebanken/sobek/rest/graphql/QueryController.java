@@ -2,6 +2,7 @@ package org.rutebanken.sobek.rest.graphql;
 
 import org.hibernate.Hibernate;
 import org.rutebanken.sobek.model.vehicle.CompoundTrain;
+import org.rutebanken.sobek.model.image.Image;
 import org.rutebanken.sobek.model.vehicle.Fleet;
 import org.rutebanken.sobek.model.vehicle.Vehicle;
 import org.rutebanken.sobek.repository.FleetRepository;
@@ -34,6 +35,8 @@ public class QueryController {
     private final VehicleFetcher vehicleFetcher;
     private final FleetFetcher fleetFetcher;
     private final FleetRepository fleetRepository;
+    private final ImageTypeFetcher imageTypeFetcher;
+    private final ImageFetcher imageFetcher;
     private final VehicleTypeRepository vehicleTypeRepository;
     private final VehicleTypeFetcher vehicleTypeFetcher;
     private final DeckPlanFetcher deckPlanFetcher;
@@ -46,6 +49,8 @@ public class QueryController {
         VehicleFetcher vehicleFetcher,
         FleetFetcher fleetFetcher,
         FleetRepository fleetRepository,
+        ImageTypeFetcher imageTypeFetcher,
+        ImageFetcher imageFetcher,
         VehicleTypeRepository vehicleTypeRepository,
         VehicleTypeFetcher vehicleTypeFetcher,
         DeckPlanFetcher deckPlanFetcher,
@@ -55,6 +60,8 @@ public class QueryController {
         this.vehicleFetcher = vehicleFetcher;
         this.fleetFetcher = fleetFetcher;
         this.fleetRepository = fleetRepository;
+        this.imageTypeFetcher = imageTypeFetcher;
+        this.imageFetcher = imageFetcher;
         this.vehicleTypeRepository = vehicleTypeRepository;
         this.vehicleTypeFetcher = vehicleTypeFetcher;
         this.deckPlanFetcher = deckPlanFetcher;
@@ -77,6 +84,26 @@ public class QueryController {
     public Object fleets(@Argument Map<String, Object> filter, @Argument Integer page, @Argument Integer size) {
         graphql.schema.DataFetchingEnvironment env = createEnvironment(filter, page, size);
         return fleetFetcher.get(env);
+    }
+
+    @QueryMapping
+    @Transactional(readOnly = true)  // Single transaction for entire query
+    public Object imageTypes(@Argument Map<String, Object> filter, @Argument Integer page, @Argument Integer size) {
+        graphql.schema.DataFetchingEnvironment env = createEnvironment(filter, page, size);
+        return imageTypeFetcher.get(env);
+    }
+
+    @QueryMapping
+    @Transactional(readOnly = true)  // Single transaction for entire query
+    public Object images(@Argument Map<String, Object> filter, @Argument Integer page, @Argument Integer size) {
+        graphql.schema.DataFetchingEnvironment env = createEnvironment(filter, page, size);
+        return imageFetcher.get(env);
+    }
+
+    @QueryMapping
+    @Transactional(readOnly = true)  // Single transaction for entire query
+    public Image usedImage(@Argument String imageTypeRef, @Argument String dataOwnerRef) {
+        return imageFetcher.usedImage(imageTypeRef, dataOwnerRef);
     }
 
     @QueryMapping
@@ -196,6 +223,17 @@ public class QueryController {
     // Field mappings for Fleet
     @SchemaMapping(typeName = "Fleet", field = "changedBy")
     public String fleetChangedBy(Object source) {
+        return getChangedBy(source);
+    }
+
+    // Field mappings for ImageType and Image
+    @SchemaMapping(typeName = "ImageType", field = "changedBy")
+    public String imageTypeChangedBy(Object source) {
+        return getChangedBy(source);
+    }
+
+    @SchemaMapping(typeName = "Image", field = "changedBy")
+    public String imageChangedBy(Object source) {
         return getChangedBy(source);
     }
 

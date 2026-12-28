@@ -67,6 +67,15 @@ public class DefaultAuthorizationService implements AuthorizationService {
                 .anyMatch(roleAssignment -> ROLE_ADMIN_ALL_VEHICLE_DATA.equals(roleAssignment.getRole()));
     }
 
+    @Override
+    public void verifyIsAdmin() {
+        // If authorization is disabled, everything is allowed
+        if (!authorizationEnabled) {
+            return;
+        }
+        AuthorizationService.super.verifyIsAdmin();
+    }
+
     private boolean hasNoAuthentications() {
         if(!authorizationEnabled) {
             return true;

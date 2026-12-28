@@ -7,7 +7,10 @@ import org.mapstruct.MappingTarget;
 import org.mapstruct.Named;
 import org.mapstruct.SubclassMapping;
 import org.rutebanken.sobek.model.DataManagedObjectStructure;
+import org.rutebanken.sobek.model.EntityInVersionStructure;
 import org.rutebanken.sobek.model.ValidBetween;
+import org.rutebanken.sobek.model.image.Image;
+import org.rutebanken.sobek.model.image.ImageType;
 import org.rutebanken.sobek.model.vehicle.CompoundTrain;
 import org.rutebanken.sobek.model.vehicle.DeckPlan;
 import org.rutebanken.sobek.model.vehicle.Fleet;
@@ -124,9 +127,7 @@ public interface VersionCopyMapper {
      */
     @AfterMapping
     default void copyValidity(Fleet source, @MappingTarget Fleet target) {
-        if (source.getValidBetween() != null) {
-            target.setValidBetween(new ValidBetween(source.getValidBetween().getFromDate(), source.getValidBetween().getToDate()));
-        }
+        copyValidityOf(source, target);
     }
 
     @Named("sameVehicles")
@@ -142,6 +143,30 @@ public interface VersionCopyMapper {
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
     DeckPlan copy(DeckPlan source);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
+    ImageType copy(ImageType source);
+
+    @Mapping(target = "id", ignore = true)
+    @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version
+    Image copy(Image source);
+
+    @AfterMapping
+    default void copyValidity(ImageType source, @MappingTarget ImageType target) {
+        copyValidityOf(source, target);
+    }
+
+    @AfterMapping
+    default void copyValidity(Image source, @MappingTarget Image target) {
+        copyValidityOf(source, target);
+    }
+
+    private void copyValidityOf(EntityInVersionStructure source, EntityInVersionStructure target) {
+        if (source.getValidBetween() != null) {
+            target.setValidBetween(new ValidBetween(source.getValidBetween().getFromDate(), source.getValidBetween().getToDate()));
+        }
+    }
 
     @Mapping(target = "id", ignore = true)
     @Mapping(target = "keyValues", ignore = true) // Copied in @AfterMapping: a key value belongs to one version

@@ -80,7 +80,7 @@ public class DefaultMergingVersionedSaverService {
 
     public <T extends EntityInVersionStructure> T saveNewVersion(T existingVersion, T newVersion, Instant defaultValidFrom, EntityInVersionRepository<T> entityInVersionRepository) {
 
-        if (newVersion instanceof OwnedEntity ownedEntity) {
+        if (newVersion instanceof OwnedEntity ownedEntity && ownedEntity.hasRegisteredDataOwner()) {
             organisationRegistry.validateOrganisationRef(ownedEntity.getDataOwnerRef());
         }
 
@@ -116,7 +116,9 @@ public class DefaultMergingVersionedSaverService {
             newVersion.setCreated(existingVersion.getCreated());
             newVersion.setChanged(defaultValidFrom);
             validityUpdater.terminateVersion(existingVersion, newVersionValidFrom.minusMillis(MILLIS_BETWEEN_VERSIONS));
-            entityInVersionRepository.save(existingVersion);
+            // Flushed at once: the end of the previous version must reach the database before the insert of the new one, or a
+            // unique index on the current version (the image types and images have one) sees two current versions
+            entityInVersionRepository.saveAndFlush(existingVersion);
         }
 
         versionIncrementor.initiateOrIncrement(newVersion);

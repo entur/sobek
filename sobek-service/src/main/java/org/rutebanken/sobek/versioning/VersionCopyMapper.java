@@ -7,6 +7,7 @@ import org.mapstruct.MappingTarget;
 import org.mapstruct.Named;
 import org.mapstruct.SubclassMapping;
 import org.rutebanken.sobek.model.DataManagedObjectStructure;
+import org.rutebanken.sobek.model.EntityInVersionStructure;
 import org.rutebanken.sobek.model.ValidBetween;
 import org.rutebanken.sobek.model.image.Image;
 import org.rutebanken.sobek.model.image.ImageType;
@@ -126,9 +127,7 @@ public interface VersionCopyMapper {
      */
     @AfterMapping
     default void copyValidity(Fleet source, @MappingTarget Fleet target) {
-        if (source.getValidBetween() != null) {
-            target.setValidBetween(new ValidBetween(source.getValidBetween().getFromDate(), source.getValidBetween().getToDate()));
-        }
+        copyValidityOf(source, target);
     }
 
     @Named("sameVehicles")
@@ -163,7 +162,7 @@ public interface VersionCopyMapper {
         copyValidityOf(source, target);
     }
 
-    private void copyValidityOf(org.rutebanken.sobek.model.EntityInVersionStructure source, org.rutebanken.sobek.model.EntityInVersionStructure target) {
+    private void copyValidityOf(EntityInVersionStructure source, EntityInVersionStructure target) {
         if (source.getValidBetween() != null) {
             target.setValidBetween(new ValidBetween(source.getValidBetween().getFromDate(), source.getValidBetween().getToDate()));
         }

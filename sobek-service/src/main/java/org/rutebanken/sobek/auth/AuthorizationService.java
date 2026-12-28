@@ -43,6 +43,18 @@ public interface AuthorizationService {
     boolean isAdmin();
 
     /**
+     * Verify that the current user is an administrator (or may edit all entities). For what no data owner guards, such as
+     * the image types.
+     *
+     * @throws AccessDeniedException if the user is not.
+     */
+    default void verifyIsAdmin() {
+        if (!isAdmin() && !canEditAllEntities()) {
+            throw new AccessDeniedException("Only an administrator can do this");
+        }
+    }
+
+    /**
      * Get the organisation refs the user is authorized for. If authorization is disabled, return null, which means "all organisations".
      * @return A list of organisation refs, e.g. "AKT"
      */

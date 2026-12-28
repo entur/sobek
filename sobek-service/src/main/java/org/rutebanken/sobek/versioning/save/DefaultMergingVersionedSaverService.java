@@ -80,7 +80,7 @@ public class DefaultMergingVersionedSaverService {
 
     public <T extends EntityInVersionStructure> T saveNewVersion(T existingVersion, T newVersion, Instant defaultValidFrom, EntityInVersionRepository<T> entityInVersionRepository) {
 
-        if (newVersion instanceof OwnedEntity ownedEntity) {
+        if (newVersion instanceof OwnedEntity ownedEntity && ownedEntity.hasRegisteredDataOwner()) {
             organisationRegistry.validateOrganisationRef(ownedEntity.getDataOwnerRef());
         }
 

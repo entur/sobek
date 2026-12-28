@@ -48,7 +48,7 @@ public class ImageFetcher implements DataFetcher<Map<String, Object>> {
     /** The image of an organisation if it has one, else the shared image, else null. */
     public Image usedImage(String imageTypeRef, String dataOwnerRef) {
         verifyCanView(dataOwnerRef);
-        if (!Image.SHARED.equals(dataOwnerRef)) {
+        if (!Image.isShared(dataOwnerRef)) {
             var own = imageRepository.findCurrent(imageTypeRef, dataOwnerRef);
             if (own.isPresent()) {
                 return own.get();
@@ -59,7 +59,7 @@ public class ImageFetcher implements DataFetcher<Map<String, Object>> {
 
     // The shared images can be seen by everyone
     private void verifyCanView(String dataOwnerRef) {
-        if (!Image.SHARED.equals(dataOwnerRef)) {
+        if (!Image.isShared(dataOwnerRef)) {
             authorizationService.verifyCanViewDataOwner(dataOwnerRef);
         }
     }

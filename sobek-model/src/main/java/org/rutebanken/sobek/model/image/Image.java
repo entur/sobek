@@ -30,9 +30,14 @@ public class Image extends DataManagedObjectStructure implements OwnedEntity {
     @Column(columnDefinition = "TEXT", nullable = false)
     private String svg;
 
+    /** Whether the data owner is {@link #SHARED}: exactly, so "shared" in any other case is an organisation like any other. */
+    public static boolean isShared(String dataOwnerRef) {
+        return SHARED.equals(dataOwnerRef);
+    }
+
     @Override
     public boolean hasRegisteredDataOwner() {
-        return !SHARED.equals(dataOwnerRef);
+        return !isShared(dataOwnerRef);
     }
 
     @Override

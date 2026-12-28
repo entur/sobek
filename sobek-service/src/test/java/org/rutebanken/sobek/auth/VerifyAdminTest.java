@@ -16,7 +16,7 @@ import org.springframework.security.access.AccessDeniedException;
 class VerifyAdminTest {
 
     @Test
-    @DisplayName("A user who is neither administrator nor may edit all entities is denied")
+    @DisplayName("A user who is not an administrator is denied")
     void nonAdminIsDenied() {
         assertThatThrownBy(() -> user(false, false).verifyIsAdmin())
                 .isInstanceOf(AccessDeniedException.class)
@@ -30,9 +30,10 @@ class VerifyAdminTest {
     }
 
     @Test
-    @DisplayName("A user who may edit all entities passes")
-    void canEditAllEntitiesPasses() {
-        assertThatCode(() -> user(false, true).verifyIsAdmin()).doesNotThrowAnyException();
+    @DisplayName("Being allowed to edit all entities is not being an administrator: the user is denied")
+    void canEditAllEntitiesIsNotEnough() {
+        assertThatThrownBy(() -> user(false, true).verifyIsAdmin())
+                .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test

@@ -43,13 +43,12 @@ public interface AuthorizationService {
     boolean isAdmin();
 
     /**
-     * Verify that the current user is an administrator (or may edit all entities). For what no data owner guards, such as
-     * the image types.
+     * Verify that the current user is an administrator. For what no data owner guards, such as the image types.
      *
      * @throws AccessDeniedException if the user is not.
      */
     default void verifyIsAdmin() {
-        if (!isAdmin() && !canEditAllEntities()) {
+        if (!isAdmin()) {
             throw new AccessDeniedException("Only an administrator can do this");
         }
     }

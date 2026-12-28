@@ -28,6 +28,6 @@ public class ImageDeactivator extends GenericDeactivator<Image> {
     }
 
     public Image deactivateImage(String netexId, Long expectedVersion, Instant deactivateAt) throws ValidationException {
-        return super.deactivateObject(netexId, expectedVersion, deactivateAt, "image", imageRepository::findFirstByNetexIdOrderByVersionDesc, imageVersionedSaverService::saveNewVersion, f -> null);
+        return super.deactivateObject(netexId, expectedVersion, deactivateAt, "image", imageRepository::findFirstByNetexIdOrderByVersionDesc, imageVersionedSaverService::saveNewVersion, image -> null);
     }
 }

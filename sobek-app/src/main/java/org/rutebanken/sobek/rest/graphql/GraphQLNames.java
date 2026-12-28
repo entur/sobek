@@ -44,5 +44,7 @@ public class GraphQLNames {
     public static final String FILTER_NAME = "name";
     public static final String FILTER_VALUE_TYPE = "valueType";
     public static final String FILTER_DATA_OWNER_REF = "dataOwnerRef";
+    public static final String FILTER_IMAGE_TYPE_REF = "imageTypeRef";
+    public static final String FILTER_CODE = "code";
     public static final String FILTER_ONLY_USER_AUTHORIZED = "onlyUserAuthorized";
 }

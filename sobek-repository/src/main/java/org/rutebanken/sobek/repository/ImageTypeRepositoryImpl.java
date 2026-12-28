@@ -77,7 +77,7 @@ public class ImageTypeRepositoryImpl implements ImageTypeRepositoryCustom {
     @Override
     public Optional<ImageType> findCurrentByCode(String code) {
         TypedQuery<ImageType> query = entityManager.createQuery(
-                "SELECT t FROM ImageType t WHERE t.code = :code AND " + QueryHelper.objectValidCondition("t", "now"), ImageType.class);
+                "SELECT t FROM ImageType t WHERE t.code = :code AND " + QueryHelper.objectValidCondition("t", "now") + " ORDER BY t.version DESC", ImageType.class);
         query.setParameter("code", code);
         query.setParameter("now", Instant.now());
         return withKeyValues(query.getResultList()).stream().findFirst();

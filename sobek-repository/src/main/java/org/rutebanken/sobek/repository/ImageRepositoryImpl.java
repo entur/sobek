@@ -77,7 +77,7 @@ public class ImageRepositoryImpl implements ImageRepositoryCustom {
     public Optional<Image> findCurrent(String imageTypeRef, String dataOwnerRef) {
         TypedQuery<Image> query = entityManager.createQuery(
                 "SELECT i FROM Image i WHERE i.imageTypeRef = :imageTypeRef AND i.dataOwnerRef = :dataOwnerRef AND "
-                        + QueryHelper.objectValidCondition("i", "now"), Image.class);
+                        + QueryHelper.objectValidCondition("i", "now") + " ORDER BY i.version DESC", Image.class);
         query.setParameter("imageTypeRef", imageTypeRef);
         query.setParameter("dataOwnerRef", dataOwnerRef);
         query.setParameter("now", Instant.now());

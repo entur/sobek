@@ -1,0 +1,53 @@
+package org.rutebanken.sobek.versioning.save;
+
+import jakarta.validation.ValidationException;
+import org.rutebanken.sobek.image.SvgValidator;
+import org.rutebanken.sobek.model.image.Image;
+import org.rutebanken.sobek.repository.ImageRepository;
+import org.rutebanken.sobek.repository.ImageTypeRepository;
+import org.springframework.stereotype.Component;
+
+import java.time.Instant;
+
+@Component
+public class ImageVersionedSaverService {
+
+    private final ImageRepository imageRepository;
+    private final ImageTypeRepository imageTypeRepository;
+    private final DefaultMergingVersionedSaverService defaultVersionedSaverService;
+    private final SvgValidator svgValidator;
+
+    public ImageVersionedSaverService(ImageRepository imageRepository, ImageTypeRepository imageTypeRepository,
+                                      DefaultMergingVersionedSaverService defaultVersionedSaverService, SvgValidator svgValidator) {
+        this.imageRepository = imageRepository;
+        this.imageTypeRepository = imageTypeRepository;
+        this.defaultVersionedSaverService = defaultVersionedSaverService;
+        this.svgValidator = svgValidator;
+    }
+
+    /**
+     * An image is identified by its image type and data owner: saving one that exists makes a new version of it. A pair
+     * without a current image (never made, or deactivated) gets a new image.
+     */
+    public Image saveNewVersion(Image newVersion) {
+        validate(newVersion);
+        imageRepository.findCurrent(newVersion.getImageTypeRef(), newVersion.getDataOwnerRef())
+                .ifPresent(existing -> newVersion.setNetexId(existing.getNetexId()));
+        return defaultVersionedSaverService.saveNewVersion(newVersion, imageRepository);
+    }
+
+    public Image saveNewVersion(Image existingVersion, Image newVersion, Instant defaultValidFrom) {
+        // A copy of an image that was valid when it was saved, as when it is deactivated
+        return defaultVersionedSaverService.saveNewVersion(existingVersion, newVersion, defaultValidFrom, imageRepository);
+    }
+
+    private void validate(Image image) {
+        if (image.getDataOwnerRef() == null || image.getDataOwnerRef().isBlank()) {
+            throw new ValidationException("An image must have a data owner: an organisation, or " + Image.SHARED + " for the shared images");
+        }
+        svgValidator.validate(image.getSvg());
+        if (image.getImageTypeRef() == null || imageTypeRepository.findCurrentByCode(image.getImageTypeRef()).isEmpty()) {
+            throw new ValidationException("There is no active image type with the code " + image.getImageTypeRef());
+        }
+    }
+}

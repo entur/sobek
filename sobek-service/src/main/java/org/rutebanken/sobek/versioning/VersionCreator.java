@@ -16,6 +16,8 @@
 package org.rutebanken.sobek.versioning;
 
 import org.rutebanken.sobek.model.EntityInVersionStructure;
+import org.rutebanken.sobek.model.image.Image;
+import org.rutebanken.sobek.model.image.ImageType;
 import org.rutebanken.sobek.model.vehicle.DeckPlan;
 import org.rutebanken.sobek.model.vehicle.Fleet;
 import org.rutebanken.sobek.model.vehicle.Vehicle;
@@ -70,6 +72,10 @@ public class VersionCreator {
         } else if (entityInVersionStructure instanceof Fleet fleet) {
             // Copy the fleet, but keep the same members and transport types
             copy = type.cast(mappingContext.getVersionCopyMapper().copy(fleet));
+        } else if (entityInVersionStructure instanceof ImageType imageType) {
+            copy = type.cast(mappingContext.getVersionCopyMapper().copy(imageType));
+        } else if (entityInVersionStructure instanceof Image image) {
+            copy = type.cast(mappingContext.getVersionCopyMapper().copy(image));
         } else if (entityInVersionStructure instanceof DeckPlan) {
             // For deck plan, we can just copy the entity as they don't have references to Vehicle or VehicleType
             copy = type.cast(mappingContext.getVersionCopyMapper().copy((DeckPlan) entityInVersionStructure));

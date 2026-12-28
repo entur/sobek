@@ -108,4 +108,26 @@ public class ImageRepositoryTest {
         assertThatThrownBy(() -> imageTypeRepository.saveAndFlush(imageType("TST:ImageType:2", "SEAT")))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
+    @Test
+    public void highestVersionIsFoundWhenSeveralRowsAreCurrent() {
+        // A deactivation that has not taken effect yet is still current, next to a newer chain without an end
+        Image ending = image("TST:Image:1", "A", "AKT");
+        ending.setValidBetween(new ValidBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(3600)));
+        imageRepository.save(ending);
+        Image newer = image("TST:Image:2", "A", "AKT");
+        newer.setVersion(2);
+        imageRepository.save(newer);
+
+        assertThat(imageRepository.findCurrent("A", "AKT").orElseThrow().getNetexId()).isEqualTo("TST:Image:2");
+
+        ImageType endingType = imageType("TST:ImageType:1", "SEAT");
+        endingType.setValidBetween(new ValidBetween(Instant.now().minusSeconds(60), Instant.now().plusSeconds(3600)));
+        imageTypeRepository.save(endingType);
+        ImageType newerType = imageType("TST:ImageType:2", "SEAT");
+        newerType.setVersion(2);
+        imageTypeRepository.save(newerType);
+
+        assertThat(imageTypeRepository.findCurrentByCode("SEAT").orElseThrow().getNetexId()).isEqualTo("TST:ImageType:2");
+    }
 }

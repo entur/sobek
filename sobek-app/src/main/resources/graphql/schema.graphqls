@@ -462,6 +462,26 @@ input FleetInput {
     dataOwnerRef: String!
 }
 
+input ImageTypeInput {
+    "Not given when creating. If not given for a code that exists, that image type is updated."
+    netexId: String
+    "A string chosen by the user (letters, digits, '_', '.' and '-'), which the images refer to. Fixed after creation."
+    code: String!
+    name: MultilingualStringInput
+    description: MultilingualStringInput
+    keyValues: [KeyValuesInput!]
+}
+
+input ImageInput {
+    "The code of an active image type"
+    imageTypeRef: String!
+    "An organisation, or SHARED for the image that every organisation can use. Only an administrator can save a SHARED image."
+    dataOwnerRef: String!
+    "A safe SVG document"
+    svg: String!
+    keyValues: [KeyValuesInput!]
+}
+
 # ImageType: a kind of image, such as a seat or a toilet. Shared between all organisations.
 type ImageType {
     netexId: String!
@@ -702,11 +722,18 @@ type Mutation {
     unshareFleet(input: FleetSharingInput!): String
     createOrUpdateVehicleType(input: VehicleTypeInput!): String
     createOrUpdateDeckPlan(input: DeckPlanInput!): String
+    "Administrators only. Creates an image type, or makes a new version of the one with the same code or id. Returns the id."
+    createOrUpdateImageType(input: ImageTypeInput!): String
+    "Creates the image of an image type and data owner, or makes a new version of it. Returns the id."
+    createOrUpdateImage(input: ImageInput!): String
 
     deactivateVehicle(input: DeactivateInput!): Vehicle
     deactivateFleet(input: DeactivateInput!): Fleet
     deactivateVehicleType(input: DeactivateInput!): VehicleType
     deactivateDeckPlan(input: DeactivateInput!): DeckPlan
+    "Administrators only. Not possible while the image type has images in use."
+    deactivateImageType(input: DeactivateInput!): ImageType
+    deactivateImage(input: DeactivateInput!): Image
 }
 
 schema {

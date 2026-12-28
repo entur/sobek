@@ -9,6 +9,8 @@ import org.rutebanken.sobek.service.fleet.FleetSharingService;
 import org.rutebanken.sobek.service.fleet.FleetMembershipService;
 import org.rutebanken.sobek.service.deactivate.DeckPlanDeactivator;
 import org.rutebanken.sobek.service.deactivate.FleetDeactivator;
+import org.rutebanken.sobek.service.deactivate.ImageDeactivator;
+import org.rutebanken.sobek.service.deactivate.ImageTypeDeactivator;
 import org.rutebanken.sobek.service.deactivate.VehicleDeactivator;
 import org.rutebanken.sobek.service.deactivate.VehicleTypeDeactivator;
 import org.springframework.security.access.AccessDeniedException;
@@ -16,6 +18,11 @@ import org.springframework.transaction.annotation.Transactional;
 import jakarta.validation.ValidationException;
 import org.rutebanken.sobek.graphql.converter.DeckPlanNeTExIdConverter;
 import org.rutebanken.sobek.graphql.converter.FleetNeTExIdConverter;
+import org.rutebanken.sobek.graphql.converter.ImageTypeNeTExIdConverter;
+import org.rutebanken.sobek.model.DataManagedObjectStructure;
+import org.rutebanken.sobek.model.image.Image;
+import org.rutebanken.sobek.model.image.ImageType;
+import org.rutebanken.sobek.repository.ImageTypeRepository;
 import org.rutebanken.sobek.graphql.converter.VehicleNeTExIdConverter;
 import org.rutebanken.sobek.graphql.converter.VehicleTypeNeTExIdConverter;
 import org.rutebanken.sobek.model.vehicle.DeckPlan;
@@ -26,6 +33,8 @@ import org.rutebanken.sobek.repository.VehicleRepository;
 import org.rutebanken.sobek.repository.VehicleTypeRepository;
 import org.rutebanken.sobek.versioning.save.DeckPlanVersionedSaverService;
 import org.rutebanken.sobek.versioning.save.FleetVersionedSaverService;
+import org.rutebanken.sobek.versioning.save.ImageTypeVersionedSaverService;
+import org.rutebanken.sobek.versioning.save.ImageVersionedSaverService;
 import org.rutebanken.sobek.versioning.save.VehicleTypeVersionedSaverService;
 import org.rutebanken.sobek.versioning.save.VehicleVersionedSaverService;
 import graphql.schema.DataFetchingEnvironment;
@@ -60,6 +69,12 @@ public class MutationController {
     private final VehicleRepository vehicleRepository;
     private final FleetMembershipService fleetMembershipService;
     private final FleetSharingService fleetSharingService;
+    private final ImageTypeVersionedSaverService imageTypeVersionedSaverService;
+    private final ImageTypeNeTExIdConverter imageTypeIdConverter;
+    private final ImageTypeRepository imageTypeRepository;
+    private final ImageTypeDeactivator imageTypeDeactivator;
+    private final ImageVersionedSaverService imageVersionedSaverService;
+    private final ImageDeactivator imageDeactivator;
 
     public MutationController(
             VehicleVersionedSaverService vehicleVersionedSaverService,
@@ -80,7 +95,13 @@ public class MutationController {
             FleetDeactivator fleetDeactivator,
             VehicleRepository vehicleRepository,
             FleetMembershipService fleetMembershipService,
-            FleetSharingService fleetSharingService) {
+            FleetSharingService fleetSharingService,
+            ImageTypeVersionedSaverService imageTypeVersionedSaverService,
+            ImageTypeNeTExIdConverter imageTypeIdConverter,
+            ImageTypeRepository imageTypeRepository,
+            ImageTypeDeactivator imageTypeDeactivator,
+            ImageVersionedSaverService imageVersionedSaverService,
+            ImageDeactivator imageDeactivator) {
         this.vehicleVersionedSaverService = vehicleVersionedSaverService;
         this.vehicleIdConverter = vehicleIdConverter;
         this.vehicleTypeVersionedSaverService = vehicleTypeVersionedSaverService;
@@ -100,6 +121,12 @@ public class MutationController {
         this.vehicleRepository = vehicleRepository;
         this.fleetMembershipService = fleetMembershipService;
         this.fleetSharingService = fleetSharingService;
+        this.imageTypeVersionedSaverService = imageTypeVersionedSaverService;
+        this.imageTypeIdConverter = imageTypeIdConverter;
+        this.imageTypeRepository = imageTypeRepository;
+        this.imageTypeDeactivator = imageTypeDeactivator;
+        this.imageVersionedSaverService = imageVersionedSaverService;
+        this.imageDeactivator = imageDeactivator;
     }
 
     @MutationMapping
@@ -212,15 +239,15 @@ public class MutationController {
      * key values of the previous version that the input does not give again are kept.
      */
     @SuppressWarnings("unchecked")
-    private static void addKeyValues(Fleet fleet, DataFetchingEnvironment env) {
+    private static void addKeyValues(DataManagedObjectStructure entity, DataFetchingEnvironment env) {
         Map<String, Object> rawInput = env.getArgument("input");
         Object rawKeyValues = rawInput == null ? null : rawInput.get("keyValues");
         if (rawKeyValues == null) {
             return;
         }
         for (Map<String, Object> keyValue : (List<Map<String, Object>>) rawKeyValues) {
-            fleet.removeKeyValue((String) keyValue.get("key"));
-            fleet.addKeyValue((String) keyValue.get("key"), (String) keyValue.get("value"));
+            entity.removeKeyValue((String) keyValue.get("key"));
+            entity.addKeyValue((String) keyValue.get("key"), (String) keyValue.get("value"));
         }
     }
 
@@ -234,9 +261,57 @@ public class MutationController {
         return output.getNetexId();
     }
 
+    /**
+     * Only for administrators: the image types are shared between all organisations. An image type that is saved without an id
+     * is the update of the current image type with the same code, if there is one.
+     */
+    @MutationMapping
+    public String createOrUpdateImageType(
+            @Argument ImageType input,
+            DataFetchingEnvironment env
+    ) throws ValidationException {
+        authorizationService.verifyIsAdmin();
+        input = imageTypeIdConverter.convertIncomingId(input);
+        addKeyValues(input, env);
+        if (input.getNetexId() == null && input.getCode() != null) {
+            ImageType current = imageTypeRepository.findCurrentByCode(input.getCode()).orElse(null);
+            if (current != null) {
+                input.setNetexId(current.getNetexId());
+            }
+        }
+        var output = imageTypeVersionedSaverService.saveNewVersion(input);
+        return output.getNetexId();
+    }
+
+    /**
+     * An image is identified by its image type and data owner, so saving one that exists makes a new version of it. Only an
+     * administrator can save an image of the data owner SHARED.
+     */
+    @MutationMapping
+    public String createOrUpdateImage(
+            @Argument Image input,
+            DataFetchingEnvironment env
+    ) throws ValidationException {
+        authorizationService.verifyCanEditEntities(List.of(input));
+        addKeyValues(input, env);
+        var output = imageVersionedSaverService.saveNewVersion(input);
+        return output.getNetexId();
+    }
+
     @MutationMapping
     public Vehicle deactivateVehicle(@Argument DeactivateInput input) throws ValidationException {
         return vehicleDeactivator.deactivateVehicle(input.netexId(), input.version(), input.deactivateAt());
+    }
+
+    @MutationMapping
+    public ImageType deactivateImageType(@Argument DeactivateInput input) throws ValidationException {
+        authorizationService.verifyIsAdmin();
+        return imageTypeDeactivator.deactivateImageType(input.netexId(), input.version(), input.deactivateAt());
+    }
+
+    @MutationMapping
+    public Image deactivateImage(@Argument DeactivateInput input) throws ValidationException {
+        return imageDeactivator.deactivateImage(input.netexId(), input.version(), input.deactivateAt());
     }
 
     @MutationMapping

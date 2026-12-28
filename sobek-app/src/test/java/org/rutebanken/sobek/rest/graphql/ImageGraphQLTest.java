@@ -13,6 +13,7 @@ import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.rutebanken.sobek.auth.AuthorizationService;
 import org.rutebanken.sobek.model.EmbeddableMultilingualString;
 import org.rutebanken.sobek.model.ValidBetween;
 import org.rutebanken.sobek.model.image.Image;
@@ -23,16 +24,24 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.SpringBootTest.WebEnvironment;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 /**
- * The image queries: imageTypes, images and usedImage. The data is created through the repositories, as the mutations
- * are tested elsewhere. The tests run as a user of the organisation AKT.
+ * The image queries: imageTypes, images and usedImage. The queries are tested with data made through the repositories, the
+ * mutations through GraphQL. The tests run as the user of the tests (AKT, no admin), and as an
+ * administrator (see {@link AdminUser}) where they use the mutations. What the users may do is tested in {@link ImageAuthorizationGraphQLTest}.
  */
 @SpringBootTest(webEnvironment = WebEnvironment.RANDOM_PORT)
 class ImageGraphQLTest {
 
+    private static final String SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>";
+    private static final String OTHER_SVG = "<svg xmlns=\"http://www.w3.org/2000/svg\"><circle r=\"1\"/></svg>";
+
     @LocalServerPort
     int port;
+
+    @MockitoSpyBean
+    private AuthorizationService authorizationService;
 
     @Autowired
     private ImageTypeRepository imageTypeRepository;
@@ -120,6 +129,131 @@ class ImageGraphQLTest {
                 .body("errors", nullValue())
                 .body("data.usedImage.dataOwnerRef", equalTo("SHARED"))
                 .body("data.usedImage.netexId", equalTo("TST:Image:1"));
+    }
+
+    @Test
+    @DisplayName("Image types are found by a part of their name, in any case")
+    void imageTypesAreFilteredByName() {
+        imageType("TST:ImageType:1", "seat");
+        imageType("TST:ImageType:2", "toilet");
+
+        graphql("{ imageTypes(filter: { name: \"AME SE\" }) { totalElements content { code } } }")
+                .body("errors", nullValue())
+                .body("data.imageTypes.totalElements", equalTo(1))
+                .body("data.imageTypes.content[0].code", equalTo("seat"));
+        graphql("{ imageTypes(filter: { name: \"nothing like it\" }) { totalElements } }")
+                .body("data.imageTypes.totalElements", equalTo(0));
+    }
+
+    @Test
+    @DisplayName("An image type is created, and saved again with the same code and no id it is updated to version 2")
+    void imageTypeIsCreatedAndUpdatedByCode() {
+        AdminUser.actAsAdmin(authorizationService);
+        String id = createImageType("seat", "Seat", "A seat");
+        graphql("{ imageTypes(filter: { code: \"seat\" }) { content { netexId version name { value lang } description { value lang } } } }")
+                .body("errors", nullValue())
+                .body("data.imageTypes.content[0].netexId", equalTo(id))
+                .body("data.imageTypes.content[0].version", equalTo("1"))
+                .body("data.imageTypes.content[0].description.value", equalTo("A seat"))
+                .body("data.imageTypes.content[0].description.lang", equalTo("en"));
+
+        String updatedId = createImageType("seat", "Seat", "A seat with a new description");
+        org.assertj.core.api.Assertions.assertThat(updatedId).isEqualTo(id);
+        graphql("{ imageTypes(filter: { code: \"seat\" }) { totalElements content { version description { value } } } }")
+                .body("data.imageTypes.totalElements", equalTo(1))
+                .body("data.imageTypes.content[0].version", equalTo("2"))
+                .body("data.imageTypes.content[0].description.value", equalTo("A seat with a new description"));
+
+        // A key value is saved, and the code of an existing image type cannot be changed
+        graphql("mutation { createOrUpdateImageType(input: { netexId: \"" + id + "\" code: \"seat\" keyValues: [{ key: \"colour\" value: \"red\" }] }) }")
+                .body("errors", nullValue());
+        graphql("{ imageTypes(filter: { code: \"seat\" }) { content { version keyValues { key value } } } }")
+                .body("data.imageTypes.content[0].version", equalTo("3"))
+                .body("data.imageTypes.content[0].keyValues.key", containsInAnyOrder("colour"));
+        graphql("mutation { createOrUpdateImageType(input: { netexId: \"" + id + "\" code: \"chair\" }) }")
+                .body("errors", org.hamcrest.Matchers.notNullValue());
+    }
+
+    @Test
+    @DisplayName("The shared image is used until an organisation makes its own, and again after the own one is deactivated")
+    void usedImageFollowsTheMutations() {
+        AdminUser.actAsAdmin(authorizationService);
+        createImageType("seat", "Seat", "A seat");
+
+        String sharedId = createImage("seat", Image.SHARED, SVG);
+        String ownId = createImage("seat", "AKT", OTHER_SVG);
+        org.assertj.core.api.Assertions.assertThat(ownId).isNotEqualTo(sharedId);
+        usedImage("seat", "AKT")
+                .body("data.usedImage.netexId", equalTo(ownId))
+                .body("data.usedImage.svg", equalTo(OTHER_SVG));
+        usedImage("seat", "SHARED")
+                .body("data.usedImage.netexId", equalTo(sharedId));
+
+        // Saving again updates the same image
+        org.assertj.core.api.Assertions.assertThat(createImage("seat", "AKT", SVG)).isEqualTo(ownId);
+        usedImage("seat", "AKT")
+                .body("data.usedImage.netexId", equalTo(ownId))
+                .body("data.usedImage.version", equalTo("2"))
+                .body("data.usedImage.svg", equalTo(SVG));
+
+        graphql("mutation { deactivateImage(input: { netexId: \"" + ownId + "\" version: 2 deactivateAt: \"" + now() + "\" }) { netexId } }")
+                .body("errors", nullValue());
+        usedImage("seat", "AKT")
+                .body("errors", nullValue())
+                .body("data.usedImage.netexId", equalTo(sharedId))
+                .body("data.usedImage.dataOwnerRef", equalTo("SHARED"));
+    }
+
+    @Test
+    @DisplayName("An image of an unknown image type, or with an unsafe SVG, is refused and nothing is saved")
+    void invalidImagesAreRefused() {
+        AdminUser.actAsAdmin(authorizationService);
+        createImageType("seat", "Seat", "A seat");
+
+        graphql("mutation { createOrUpdateImage(input: { imageTypeRef: \"nothing\" dataOwnerRef: \"SHARED\" svg: \"" + SVG.replace("\"", "\\\"") + "\" }) }")
+                .body("errors", org.hamcrest.Matchers.notNullValue());
+        String unsafe = "<svg xmlns=\\\"http://www.w3.org/2000/svg\\\"><script>alert(1)</script></svg>";
+        graphql("mutation { createOrUpdateImage(input: { imageTypeRef: \"seat\" dataOwnerRef: \"SHARED\" svg: \"" + unsafe + "\" }) }")
+                .body("errors", org.hamcrest.Matchers.notNullValue());
+
+        graphql("{ images(filter: { dataOwnerRef: \"SHARED\" }) { totalElements } }")
+                .body("data.images.totalElements", equalTo(0));
+    }
+
+    @Test
+    @DisplayName("An image type that has images in use cannot be deactivated, and can when they are deactivated")
+    void imageTypeInUseCannotBeDeactivated() {
+        AdminUser.actAsAdmin(authorizationService);
+        String typeId = createImageType("seat", "Seat", "A seat");
+        String imageId = createImage("seat", Image.SHARED, SVG);
+
+        graphql("mutation { deactivateImageType(input: { netexId: \"" + typeId + "\" version: 1 deactivateAt: \"" + now() + "\" }) { netexId } }")
+                .body("errors", org.hamcrest.Matchers.notNullValue());
+        graphql("{ imageTypes(filter: { code: \"seat\" }) { totalElements content { version } } }")
+                .body("data.imageTypes.totalElements", equalTo(1))
+                .body("data.imageTypes.content[0].version", equalTo("1"));
+
+        graphql("mutation { deactivateImage(input: { netexId: \"" + imageId + "\" version: 1 deactivateAt: \"" + now() + "\" }) { netexId } }")
+                .body("errors", nullValue());
+        graphql("mutation { deactivateImageType(input: { netexId: \"" + typeId + "\" version: 1 deactivateAt: \"" + now() + "\" }) { netexId version } }")
+                .body("errors", nullValue())
+                .body("data.deactivateImageType.netexId", equalTo(typeId));
+    }
+
+    private String createImageType(String code, String name, String description) {
+        return graphql("mutation { createOrUpdateImageType(input: { code: \"" + code + "\" name: { value: \"" + name + "\" lang: \"en\" } "
+                + "description: { value: \"" + description + "\" lang: \"en\" } }) }")
+                .body("errors", nullValue()).extract().path("data.createOrUpdateImageType");
+    }
+
+    private String createImage(String imageTypeRef, String dataOwnerRef, String svg) {
+        return graphql("mutation { createOrUpdateImage(input: { imageTypeRef: \"" + imageTypeRef + "\" dataOwnerRef: \"" + dataOwnerRef
+                + "\" svg: \"" + svg.replace("\"", "\\\"") + "\" }) }")
+                .body("errors", nullValue()).extract().path("data.createOrUpdateImage");
+    }
+
+    private static String now() {
+        return java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSZ").withZone(java.time.ZoneOffset.UTC).format(Instant.now());
     }
 
     private ValidatableResponse usedImage(String imageTypeRef, String dataOwnerRef) {

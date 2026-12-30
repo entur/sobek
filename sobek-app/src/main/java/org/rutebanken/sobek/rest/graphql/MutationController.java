@@ -1,12 +1,12 @@
 package org.rutebanken.sobek.rest.graphql;
 
 import org.rutebanken.sobek.auth.AuthorizationService;
-import org.rutebanken.sobek.repository.DeckPlanRepository;
 import org.rutebanken.sobek.rest.dto.DeactivateInput;
 import org.rutebanken.sobek.rest.dto.FleetChangeInput;
 import org.rutebanken.sobek.rest.dto.FleetSharingInput;
 import org.rutebanken.sobek.service.fleet.FleetSharingService;
 import org.rutebanken.sobek.service.fleet.FleetMembershipService;
+import org.rutebanken.sobek.service.vehicle.VehicleTypeWithVehiclesService;
 import org.rutebanken.sobek.service.deactivate.DeckPlanDeactivator;
 import org.rutebanken.sobek.service.deactivate.FleetDeactivator;
 import org.rutebanken.sobek.service.deactivate.ImageDeactivator;
@@ -20,8 +20,6 @@ import org.rutebanken.sobek.graphql.converter.DeckPlanNeTExIdConverter;
 import org.rutebanken.sobek.graphql.converter.FleetNeTExIdConverter;
 import org.rutebanken.sobek.graphql.converter.ImageTypeNeTExIdConverter;
 import org.rutebanken.sobek.model.DataManagedObjectStructure;
-import org.rutebanken.sobek.model.EntityStructure;
-import org.rutebanken.sobek.model.ValidBetween;
 import org.rutebanken.sobek.model.image.Image;
 import org.rutebanken.sobek.model.image.ImageType;
 import org.rutebanken.sobek.repository.ImageTypeRepository;
@@ -33,7 +31,6 @@ import org.rutebanken.sobek.model.vehicle.Vehicle;
 import org.rutebanken.sobek.model.vehicle.VehicleType;
 import org.rutebanken.sobek.repository.VehicleRepository;
 import org.rutebanken.sobek.repository.VehicleTypeRepository;
-import org.rutebanken.sobek.versioning.VersionCreator;
 import org.rutebanken.sobek.versioning.save.DeckPlanVersionedSaverService;
 import org.rutebanken.sobek.versioning.save.FleetVersionedSaverService;
 import org.rutebanken.sobek.versioning.save.ImageTypeVersionedSaverService;
@@ -45,13 +42,9 @@ import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.MutationMapping;
 import org.springframework.graphql.data.method.annotation.SchemaMapping;
 import org.springframework.stereotype.Controller;
-import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 
 @Controller
 @SchemaMapping(typeName = "Mutation")
@@ -68,7 +61,6 @@ public class MutationController {
     private final VehicleDeactivator vehicleDeactivator;
     private final VehicleTypeDeactivator vehicleTypeDeactivator;
     private final DeckPlanDeactivator deckPlanDeactivator;
-    private final DeckPlanRepository deckPlanRepository;
     private final VehicleTypeInputBinder vehicleTypeInputBinder;
     private final FleetVersionedSaverService fleetVersionedSaverService;
     private final FleetNeTExIdConverter fleetIdConverter;
@@ -82,7 +74,7 @@ public class MutationController {
     private final ImageTypeDeactivator imageTypeDeactivator;
     private final ImageVersionedSaverService imageVersionedSaverService;
     private final ImageDeactivator imageDeactivator;
-    private final VersionCreator versionCreator;
+    private final VehicleTypeWithVehiclesService vehicleTypeWithVehiclesService;
 
     public MutationController(
             VehicleVersionedSaverService vehicleVersionedSaverService,
@@ -96,7 +88,6 @@ public class MutationController {
             VehicleDeactivator vehicleDeactivator,
             VehicleTypeDeactivator vehicleTypeDeactivator,
             DeckPlanDeactivator deckPlanDeactivator,
-            DeckPlanRepository deckPlanRepository,
             VehicleTypeInputBinder vehicleTypeInputBinder,
             FleetVersionedSaverService fleetVersionedSaverService,
             FleetNeTExIdConverter fleetIdConverter,
@@ -110,7 +101,7 @@ public class MutationController {
             ImageTypeDeactivator imageTypeDeactivator,
             ImageVersionedSaverService imageVersionedSaverService,
             ImageDeactivator imageDeactivator,
-            VersionCreator versionCreator) {
+            VehicleTypeWithVehiclesService vehicleTypeWithVehiclesService) {
         this.vehicleVersionedSaverService = vehicleVersionedSaverService;
         this.vehicleIdConverter = vehicleIdConverter;
         this.vehicleTypeVersionedSaverService = vehicleTypeVersionedSaverService;
@@ -122,7 +113,6 @@ public class MutationController {
         this.vehicleDeactivator = vehicleDeactivator;
         this.vehicleTypeDeactivator = vehicleTypeDeactivator;
         this.deckPlanDeactivator = deckPlanDeactivator;
-        this.deckPlanRepository = deckPlanRepository;
         this.vehicleTypeInputBinder = vehicleTypeInputBinder;
         this.fleetVersionedSaverService = fleetVersionedSaverService;
         this.fleetIdConverter = fleetIdConverter;
@@ -136,7 +126,7 @@ public class MutationController {
         this.imageTypeDeactivator = imageTypeDeactivator;
         this.imageVersionedSaverService = imageVersionedSaverService;
         this.imageDeactivator = imageDeactivator;
-        this.versionCreator = versionCreator;
+        this.vehicleTypeWithVehiclesService = vehicleTypeWithVehiclesService;
     }
 
     @MutationMapping
@@ -144,12 +134,6 @@ public class MutationController {
             @Argument Vehicle input
     ) throws ValidationException {
         authorizationService.verifyCanEditEntities(List.of(input));
-        input = prepareVehicle(input);
-        var output = vehicleVersionedSaverService.saveNewVersion(input);
-        return output.getNetexId();
-    }
-
-    private Vehicle prepareVehicle(Vehicle input) {
         input = vehicleIdConverter.convertIncomingId(input);
         if (input.getTransportType() != null) {
             VehicleType vt = vehicleTypeIdConverter.convertIncomingId(input.getTransportType());
@@ -159,7 +143,8 @@ public class MutationController {
             }
             input.setTransportType(vt);
         }
-        return input;
+        var output = vehicleVersionedSaverService.saveNewVersion(input);
+        return output.getNetexId();
     }
 
     @MutationMapping
@@ -168,29 +153,9 @@ public class MutationController {
     ) throws ValidationException {
         VehicleType input = vehicleTypeInputBinder.bind(env);
         authorizationService.verifyCanEditEntities(List.of(input));
-        input = prepareVehicleType(input);
+        input = vehicleTypeWithVehiclesService.prepareVehicleType(input);
         var output = vehicleTypeVersionedSaverService.saveNewVersion(input);
         return output.getNetexId();
-    }
-
-    private VehicleType prepareVehicleType(VehicleType input) {
-        input = vehicleTypeIdConverter.convertIncomingId(input);
-        if (input.getDeckPlan() != null) {
-            DeckPlan dp = deckPlanIdConverter.convertIncomingId(input.getDeckPlan());
-            dp = deckPlanRepository.findFirstByNetexIdOrderByVersionDesc(dp.getNetexId());
-            if (dp == null) {
-                throw new ValidationException("Vehicle type refers to a deck plan that is not found in the database: " + input.getDeckPlan().getNetexId());
-            }
-            input.setDeckPlan(dp);
-        }
-        // The range is not in GraphQL (it is set by a NeTEx import), so a new version keeps the one of the previous version
-        if (input.getNetexId() != null) {
-            VehicleType previous = vehicleTypeRepository.findFirstByNetexIdOrderByVersionDesc(input.getNetexId());
-            if (previous != null && input.getRange() == null && input.getClass() == org.hibernate.Hibernate.getClass(previous)) {
-                input.setRange(previous.getRange());
-            }
-        }
-        return input;
     }
 
     @MutationMapping
@@ -200,93 +165,8 @@ public class MutationController {
             DataFetchingEnvironment env
     ) throws ValidationException {
         VehicleType type = vehicleTypeInputBinder.bind(env, "vehicleType");
-        List<Vehicle> vehicleInputs = vehicles == null ? List.of() : vehicles;
-
-        List<EntityStructure> toEdit = new ArrayList<>();
-        toEdit.add(type);
-        toEdit.addAll(vehicleInputs);
-        authorizationService.verifyCanEditEntities(toEdit);
-        for (Vehicle vehicle : vehicleInputs) {
-            if (!Objects.equals(vehicle.getDataOwnerRef(), type.getDataOwnerRef())) {
-                throw new ValidationException("Vehicle " + (vehicle.getNetexId() == null ? "" : vehicle.getNetexId() + " ")
-                        + "has data owner " + vehicle.getDataOwnerRef() + ", but the vehicle type has data owner " + type.getDataOwnerRef()
-                        + ". The vehicles must have the data owner of the vehicle type.");
-            }
-        }
-
-        List<Vehicle> toDetach = vehiclesToDetach(removeVehicles, vehicleInputs, type);
-
-        VehicleType savedType = vehicleTypeVersionedSaverService.saveNewVersion(prepareVehicleType(type));
-
-        List<String> vehicleIds = new ArrayList<>();
-        for (Vehicle vehicle : vehicleInputs) {
-            vehicle = vehicleIdConverter.convertIncomingId(vehicle);
-            if (vehicle.getTransportType() != null
-                    && !savedType.getNetexId().equals(vehicleTypeIdConverter.convertIncomingId(vehicle.getTransportType()).getNetexId())) {
-                throw new ValidationException("Vehicle " + vehicle.getNetexId() + " names the transport type " + vehicle.getTransportType().getNetexId()
-                        + ". The vehicles of this operation are connected to the saved vehicle type, so they must not name another.");
-            }
-            vehicle.setTransportType(savedType);
-            vehicleIds.add(vehicleVersionedSaverService.saveNewVersion(vehicle).getNetexId());
-        }
-        for (Vehicle previous : toDetach) {
-            Instant now = Instant.now();
-            Vehicle detached = versionCreator.createCopy(previous, Vehicle.class);
-            detached.setTransportType(null);
-            // The copy shares the validity of the previous version, which is ended when the new one is saved
-            detached.setValidBetween(new ValidBetween(now, null));
-            vehicleVersionedSaverService.saveNewVersion(previous, detached, now);
-        }
-        return Map.of("vehicleTypeNetexId", savedType.getNetexId(), "vehicleNetexIds", vehicleIds);
-    }
-
-    /**
-     * Checks the lists of saveVehicleTypeWithVehicles before anything is saved, and returns the latest versions of the vehicles
-     * that are to be detached. Vehicles are compared by id, not by version, as the vehicle type gets a new version in the same call.
-     */
-    private List<Vehicle> vehiclesToDetach(List<String> removeVehicles, List<Vehicle> vehicles, VehicleType type) {
-        Set<String> savedIds = new HashSet<>();
-        for (Vehicle vehicle : vehicles) {
-            // Compared as converted ids: an imported id and the id of Sobek are the same vehicle
-            String netexId = vehicle.getNetexId() == null ? null : vehicleIdConverter.convertIncomingId(vehicle).getNetexId();
-            if (netexId != null && !savedIds.add(netexId)) {
-                throw new ValidationException("Vehicle " + vehicle.getNetexId() + " is given more than once in vehicles.");
-            }
-        }
-        if (removeVehicles == null || removeVehicles.isEmpty()) {
-            return List.of();
-        }
-        if (type.getNetexId() == null) {
-            throw new ValidationException("removeVehicles can only be used when a vehicle type that exists is updated: a new vehicle type has no vehicles.");
-        }
-        String typeNetexId = vehicleTypeIdConverter.convertIncomingId(type).getNetexId();
-        List<Vehicle> result = new ArrayList<>();
-        Set<String> removedIds = new HashSet<>();
-        for (String id : removeVehicles) {
-            Vehicle reference = new Vehicle();
-            reference.setNetexId(id);
-            String netexId = vehicleIdConverter.convertIncomingId(reference).getNetexId();
-            if (savedIds.contains(netexId)) {
-                throw new ValidationException("Vehicle " + id + " is both saved in vehicles and detached in removeVehicles.");
-            }
-            if (!removedIds.add(netexId)) {
-                continue;
-            }
-            Vehicle previous = vehicleRepository.findFirstByNetexIdOrderByVersionDesc(netexId);
-            if (previous == null) {
-                throw new ValidationException("Vehicle to detach is not found in the database: " + id);
-            }
-            if (previous.getValidBetween() != null && previous.getValidBetween().getToDate() != null
-                    && !previous.getValidBetween().getToDate().isAfter(Instant.now())) {
-                throw new ValidationException("Vehicle " + id + " has been deactivated, so it is not on vehicle type " + typeNetexId + " any more.");
-            }
-            if (previous.getTransportType() == null || !typeNetexId.equals(previous.getTransportType().getNetexId())) {
-                throw new ValidationException("Vehicle " + id + " is not on vehicle type " + typeNetexId + ", so it cannot be detached from it.");
-            }
-            authorizationService.verifyCanEditEntities(List.of(previous));
-            result.add(previous);
-        }
-        return result;
+        var result = vehicleTypeWithVehiclesService.save(type, vehicles, removeVehicles);
+        return Map.of("vehicleTypeNetexId", result.vehicleTypeNetexId(), "vehicleNetexIds", result.vehicleNetexIds());
     }
 
     /**

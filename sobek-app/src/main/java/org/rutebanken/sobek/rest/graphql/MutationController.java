@@ -1,12 +1,12 @@
 package org.rutebanken.sobek.rest.graphql;
 
 import org.rutebanken.sobek.auth.AuthorizationService;
-import org.rutebanken.sobek.repository.DeckPlanRepository;
 import org.rutebanken.sobek.rest.dto.DeactivateInput;
 import org.rutebanken.sobek.rest.dto.FleetChangeInput;
 import org.rutebanken.sobek.rest.dto.FleetSharingInput;
 import org.rutebanken.sobek.service.fleet.FleetSharingService;
 import org.rutebanken.sobek.service.fleet.FleetMembershipService;
+import org.rutebanken.sobek.service.vehicle.VehicleTypeWithVehiclesService;
 import org.rutebanken.sobek.service.deactivate.DeckPlanDeactivator;
 import org.rutebanken.sobek.service.deactivate.FleetDeactivator;
 import org.rutebanken.sobek.service.deactivate.ImageDeactivator;
@@ -61,7 +61,6 @@ public class MutationController {
     private final VehicleDeactivator vehicleDeactivator;
     private final VehicleTypeDeactivator vehicleTypeDeactivator;
     private final DeckPlanDeactivator deckPlanDeactivator;
-    private final DeckPlanRepository deckPlanRepository;
     private final VehicleTypeInputBinder vehicleTypeInputBinder;
     private final FleetVersionedSaverService fleetVersionedSaverService;
     private final FleetNeTExIdConverter fleetIdConverter;
@@ -75,6 +74,7 @@ public class MutationController {
     private final ImageTypeDeactivator imageTypeDeactivator;
     private final ImageVersionedSaverService imageVersionedSaverService;
     private final ImageDeactivator imageDeactivator;
+    private final VehicleTypeWithVehiclesService vehicleTypeWithVehiclesService;
 
     public MutationController(
             VehicleVersionedSaverService vehicleVersionedSaverService,
@@ -88,7 +88,6 @@ public class MutationController {
             VehicleDeactivator vehicleDeactivator,
             VehicleTypeDeactivator vehicleTypeDeactivator,
             DeckPlanDeactivator deckPlanDeactivator,
-            DeckPlanRepository deckPlanRepository,
             VehicleTypeInputBinder vehicleTypeInputBinder,
             FleetVersionedSaverService fleetVersionedSaverService,
             FleetNeTExIdConverter fleetIdConverter,
@@ -101,7 +100,8 @@ public class MutationController {
             ImageTypeRepository imageTypeRepository,
             ImageTypeDeactivator imageTypeDeactivator,
             ImageVersionedSaverService imageVersionedSaverService,
-            ImageDeactivator imageDeactivator) {
+            ImageDeactivator imageDeactivator,
+            VehicleTypeWithVehiclesService vehicleTypeWithVehiclesService) {
         this.vehicleVersionedSaverService = vehicleVersionedSaverService;
         this.vehicleIdConverter = vehicleIdConverter;
         this.vehicleTypeVersionedSaverService = vehicleTypeVersionedSaverService;
@@ -113,7 +113,6 @@ public class MutationController {
         this.vehicleDeactivator = vehicleDeactivator;
         this.vehicleTypeDeactivator = vehicleTypeDeactivator;
         this.deckPlanDeactivator = deckPlanDeactivator;
-        this.deckPlanRepository = deckPlanRepository;
         this.vehicleTypeInputBinder = vehicleTypeInputBinder;
         this.fleetVersionedSaverService = fleetVersionedSaverService;
         this.fleetIdConverter = fleetIdConverter;
@@ -127,6 +126,7 @@ public class MutationController {
         this.imageTypeDeactivator = imageTypeDeactivator;
         this.imageVersionedSaverService = imageVersionedSaverService;
         this.imageDeactivator = imageDeactivator;
+        this.vehicleTypeWithVehiclesService = vehicleTypeWithVehiclesService;
     }
 
     @MutationMapping
@@ -153,24 +153,20 @@ public class MutationController {
     ) throws ValidationException {
         VehicleType input = vehicleTypeInputBinder.bind(env);
         authorizationService.verifyCanEditEntities(List.of(input));
-        input = vehicleTypeIdConverter.convertIncomingId(input);
-        if (input.getDeckPlan() != null) {
-            DeckPlan dp = deckPlanIdConverter.convertIncomingId(input.getDeckPlan());
-            dp = deckPlanRepository.findFirstByNetexIdOrderByVersionDesc(dp.getNetexId());
-            if (dp == null) {
-                throw new ValidationException("Vehicle type refers to a deck plan that is not found in the database: " + input.getDeckPlan().getNetexId());
-            }
-            input.setDeckPlan(dp);
-        }
-        // The range is not in GraphQL (it is set by a NeTEx import), so a new version keeps the one of the previous version
-        if (input.getNetexId() != null) {
-            VehicleType previous = vehicleTypeRepository.findFirstByNetexIdOrderByVersionDesc(input.getNetexId());
-            if (previous != null && input.getRange() == null && input.getClass() == org.hibernate.Hibernate.getClass(previous)) {
-                input.setRange(previous.getRange());
-            }
-        }
+        input = vehicleTypeWithVehiclesService.prepareVehicleType(input);
         var output = vehicleTypeVersionedSaverService.saveNewVersion(input);
         return output.getNetexId();
+    }
+
+    @MutationMapping
+    public Map<String, Object> saveVehicleTypeWithVehicles(
+            @Argument List<Vehicle> vehicles,
+            @Argument List<String> removeVehicles,
+            DataFetchingEnvironment env
+    ) throws ValidationException {
+        VehicleType type = vehicleTypeInputBinder.bind(env, "vehicleType");
+        var result = vehicleTypeWithVehiclesService.save(type, vehicles, removeVehicles);
+        return Map.of("vehicleTypeNetexId", result.vehicleTypeNetexId(), "vehicleNetexIds", result.vehicleNetexIds());
     }
 
     /**
